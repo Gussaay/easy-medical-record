@@ -8,7 +8,7 @@
 export const ROLES = ['receptionist', 'nurse', 'clinician', 'clinic_lead', 'template_approver', 'facility_admin', 'data_viewer'];
 
 export const ACTIONS = [
-  'patient.register', 'patient.read', 'patient.readNames',
+  'patient.register', 'patient.read', 'patient.readNames', 'patient.merge',
   'note.write', 'note.sign', 'note.amendOwn', 'note.readAll',
   'triage.write',
   'queue.checkIn', 'queue.callNext', 'queue.manage',
@@ -24,9 +24,9 @@ export const ROLE_ACTIONS = Object.freeze({
   receptionist: { 'patient.register': T, 'patient.read': T, 'patient.readNames': T, 'queue.checkIn': T, 'appointment.book': T, 'dashboard.operations': T },
   nurse: { 'patient.read': T, 'patient.readNames': T, 'triage.write': T, 'queue.checkIn': T, 'dashboard.operations': T },
   clinician: { 'patient.read': T, 'patient.readNames': T, 'note.write': T, 'note.sign': T, 'note.amendOwn': T, 'queue.callNext': T, 'appointment.book': T, 'dashboard.clinical': T, 'share.create': T },
-  clinic_lead: { 'patient.read': T, 'patient.readNames': T, 'note.readAll': T, 'queue.manage': T, 'queue.callNext': T, 'slots.manage': T, 'appointment.book': T, 'template.propose': T, 'dashboard.operations': T, 'dashboard.clinical': T, 'users.inviteClinic': T, 'audit.readPatient': T },
+  clinic_lead: { 'patient.merge': T, 'patient.read': T, 'patient.readNames': T, 'note.readAll': T, 'queue.manage': T, 'queue.callNext': T, 'slots.manage': T, 'appointment.book': T, 'template.propose': T, 'dashboard.operations': T, 'dashboard.clinical': T, 'users.inviteClinic': T, 'audit.readPatient': T },
   template_approver: { 'template.publish': T },
-  facility_admin: { 'patient.read': T, 'patient.readNames': T, 'note.readAll': T, 'slots.manage': T, 'template.propose': T, 'dashboard.operations': T, 'dashboard.clinical': T, 'users.inviteClinic': T, 'users.manageRoles': T, 'audit.readPatient': T },
+  facility_admin: { 'patient.merge': T, 'patient.read': T, 'patient.readNames': T, 'note.readAll': T, 'slots.manage': T, 'template.propose': T, 'dashboard.operations': T, 'dashboard.clinical': T, 'users.inviteClinic': T, 'users.manageRoles': T, 'audit.readPatient': T },
   data_viewer: { 'dashboard.aggregates': T },
 });
 

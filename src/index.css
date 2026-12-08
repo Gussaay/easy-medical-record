@@ -25,3 +25,9 @@
   .field { @apply w-full h-10 rounded-slip border border-rule bg-paper-sheet px-3 text-ink placeholder:text-ink-faint focus:border-pen focus:outline-none; }
   .ruled > * + * { @apply border-t border-rule; }
 }
+
+@media print {
+  body * { visibility: hidden; }
+  #patient-card, #patient-card * { visibility: visible; }
+  #patient-card { position: fixed; top: 0; left: 0; width: 85.6mm; }
+}

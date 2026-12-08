@@ -44,6 +44,13 @@ export function validateTemplate(t) {
   ];
   for (const [owner, ref] of refs) if (!ids.has(ref) && !['ageMonths', 'sex'].includes(ref)) errors.push(`${owner}: refers to unknown field ${ref}`);
   for (const c of [...(t.flags || []), ...(t.indicators || [])]) if (!OPS[c.when.op]) errors.push(`${c.id}: unknown operator ${c.when.op}`);
+  const CODE = { 'ICD-10': /^[A-Z]\d{2}(\.\d{1,2})?$/, LOINC: /^\d{1,7}-\d$/ };
+  for (const f of allFields(t)) for (const c of [f.code, ...(f.options || []).map((o) => o.code)].filter(Boolean)) {
+    if (!CODE[c.system]) errors.push(`${f.id}: unknown code system ${c.system}`);
+    else if (!CODE[c.system].test(c.value)) errors.push(`${f.id}: ${c.value} is not a valid ${c.system} code`);
+  }
+  const optionIds = new Set(allFields(t).flatMap((f) => (f.options || []).map((o) => o.value)));
+  for (const n of t.notifiable || []) if (!optionIds.has(n.option)) errors.push(`notifiable: unknown option ${n.option}`);
   return errors;
 }
 
@@ -111,4 +118,37 @@ export function computeAll(t, values, ctx, fns = {}) {
     out[f.id] = v == null || Number.isNaN(v) ? null : Math.round(v * 100) / 100;
   }
   return out;
+}
+
+/** The code of a field, or of one of its options, if the template gives one. */
+export function codeOf(t, fieldId, optionValue) {
+  const f = allFields(t).find((x) => x.id === fieldId);
+  if (!f) return null;
+  if (optionValue === undefined) return f.code || null;
+  return f.options?.find((o) => o.value === optionValue)?.code || null;
+}
+
+/**
+ * A signed visit as observation rows, one per answer (one per ticked option),
+ * the shape OpenMRS stores and FHIR calls Observation. Dashboards and growth
+ * curves read these instead of whole visits. Uncoded answers are kept with
+ * code null so nothing is lost.
+ */
+export function toObservations(t, values, { patientId, encounterId, date }) {
+  const rows = [];
+  for (const f of allFields(t)) {
+    const v = values[f.id];
+    if (v === undefined || v === '' || v === null || (Array.isArray(v) && !v.length)) continue;
+    const base = { patientId, encounterId, date, field: f.id };
+    if (Array.isArray(v)) for (const o of v) rows.push({ ...base, value: o, code: codeOf(t, f.id, o) });
+    else if (f.type === 'choice') rows.push({ ...base, value: v, code: codeOf(t, f.id, v) });
+    else rows.push({ ...base, value: f.type === 'number' || f.type === 'computed' ? Number(v) : v, code: f.code || null, unit: f.unit || null });
+  }
+  return rows;
+}
+
+/** Notifiable diagnoses in this visit, for the surveillance alert. */
+export function notifiableHits(t, values) {
+  const picked = new Set(Object.values(values).flat());
+  return (t.notifiable || []).filter((n) => picked.has(n.option));
 }

@@ -3,6 +3,30 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '../data/store.jsx';
 import { can } from '../lib/access.js';
 import { PageHead, NoAccess } from '../components/ui.jsx';
+import ped from '../templates/pediatrics.v1.json';
+import { indicatorHits, label } from '../lib/templateEngine.js';
+import { ageInMonths } from '../lib/growth.js';
+
+// The monthly aggregate for DHIS2 as a dataValueSet. The data element ids are
+// set by the national HMIS team when the indicators are mapped; until then
+// the template's indicator id stands in, marked unmapped.
+function dhis2Report(state, period) {
+  const pts = Object.fromEntries(state.patients.map((p) => [p.id, p]));
+  const counts = Object.fromEntries(ped.indicators.map((i) => [i.id, 0]));
+  let visits = 0;
+  for (const e of state.encounters) {
+    if (!e.date?.startsWith(`${period.slice(0, 4)}-${period.slice(4)}`)) continue;
+    const p = pts[e.patientId]; if (!p) continue;
+    visits += 1;
+    for (const id of indicatorHits(ped, e.values, { ageMonths: ageInMonths(p.dob, e.date), sex: p.sex })) counts[id] += 1;
+  }
+  return { visits, dataValueSet: { period, orgUnit: 'TO_BE_MAPPED', dataValues: ped.indicators.map((i) => ({ dataElement: i.dhis2 || `unmapped:${i.id}`, value: String(counts[i.id]) })) }, counts };
+}
+
+function Copy({ text }) {
+  const [done, setDone] = React.useState('');
+  return <button className="btn-line" onClick={async () => { try { await navigator.clipboard.writeText(text); setDone('Copied'); } catch { setDone('Select the text and copy it'); } setTimeout(() => setDone(''), 2500); }}>{done || 'Copy for DHIS2'}</button>;
+}
 
 // In production these numbers come from daily aggregates written by a Cloud
 // Function (no names, no raw records). The demo makes a steady two weeks of
@@ -39,7 +63,7 @@ function Bars({ data }) {
 
 export default function Dashboards() {
   const { t } = useTranslation();
-  const { state, user } = useStore();
+  const { state, user, dispatch } = useStore();
   const h = useMemo(history, []);
   if (!can(user, 'dashboard.operations') && !can(user, 'dashboard.clinical') && !can(user, 'dashboard.aggregates')) return <NoAccess />;
   const open = h.filter((d) => d.visits);
@@ -96,6 +120,40 @@ export default function Dashboards() {
             </tbody>
           </table>
         </section>
+        <section className="bg-paper-sheet border border-rule">
+          <h2 className="font-medium px-5 pt-5">Notifiable disease alerts</h2>
+          <p className="text-sm text-ink-soft px-5">Raised when a signed visit is classified as measles, suspected cholera or acute flaccid paralysis.</p>
+          <table className="w-full text-sm mt-3">
+            <tbody>
+              {state.alerts.map((a) => (
+                <tr key={a.id} className="border-t border-rule">
+                  <td className="px-5 py-3 font-medium text-triage-emergency">{a.disease}</td>
+                  <td className="px-2 py-3 num text-ink-soft">{new Date(a.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td className="px-2 py-3">{can(user, 'patient.readNames') ? state.patients.find((p) => p.id === a.patientId)?.name : 'Name hidden'}</td>
+                  <td className="px-5 py-3 text-end">{a.status === 'new' ? <button className="text-pen font-medium" onClick={() => dispatch({ type: 'alertSeen', id: a.id })}>Mark reported</button> : <span className="text-ink-faint">Reported</span>}</td>
+                </tr>
+              ))}
+              {!state.alerts.length && <tr className="border-t border-rule"><td className="px-5 py-4 text-ink-soft">No alerts. Sign a visit classified as measles to see one.</td></tr>}
+            </tbody>
+          </table>
+        </section>
+        {(() => {
+          const now = new Date(), period = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+          const r = dhis2Report(state, period), json = JSON.stringify(r.dataValueSet, null, 2);
+          return (
+            <section className="bg-paper-sheet border border-rule p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-medium">Monthly report for DHIS2</h2>
+                <Copy text={json} />
+              </div>
+              <p className="text-sm text-ink-soft mt-1">This month&rsquo;s counts from signed visits, without names. Data element ids are set when the national HMIS team maps each indicator.</p>
+              <table className="w-full text-sm mt-3"><tbody>
+                {ped.indicators.map((i) => <tr key={i.id} className="border-t border-rule"><td className="py-2">{label(i.label, 'en')}</td><td className="py-2 num text-end">{r.counts[i.id]}</td><td className="py-2 ps-4 text-xs text-ink-faint">{i.dhis2 || 'not mapped yet'}</td></tr>)}
+              </tbody></table>
+              <details className="mt-3 text-sm"><summary className="cursor-pointer text-pen">Show the dataValueSet</summary><pre className="mt-2 bg-paper p-3 text-xs overflow-x-auto num">{json}</pre></details>
+            </section>
+          );
+        })()}
       </div>
     </div>
   );

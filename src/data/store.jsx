@@ -10,12 +10,15 @@ import React, { createContext, useContext, useEffect, useMemo, useReducer, useRe
 import { PATIENTS, ENCOUNTERS, TICKETS, APPOINTMENTS, STAFF, FACILITY } from '../demo/seed.js';
 import { nextStep, effectiveLevel } from '../lib/triage.js';
 import { createSession } from '../lib/telemed.js';
+import { makeMrn, mergePatients } from '../lib/identity.js';
+import { toObservations, notifiableHits } from '../lib/templateEngine.js';
+import ped from '../templates/pediatrics.v1.json';
 
-const KEY = 'emr-demo-v1';
-const fresh = () => ({ patients: PATIENTS, encounters: ENCOUNTERS, tickets: TICKETS, appointments: APPOINTMENTS, telemed: [], audit: [], userId: 'u-doc', lang: 'en' });
+const KEY = 'emr-demo-v2';
+const fresh = () => ({ patients: PATIENTS, encounters: ENCOUNTERS, tickets: TICKETS, appointments: APPOINTMENTS, telemed: [], obs: [], alerts: [], audit: [], userId: 'u-doc', lang: 'en' });
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.patients ? { telemed: [], ...s } : fresh(); } catch { return fresh(); }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.patients ? { telemed: [], obs: [], alerts: [], ...s } : fresh(); } catch { return fresh(); }
 }
 
 const log = (s, what, target) => [{ at: Date.now(), who: s.userId, what, target }, ...s.audit].slice(0, 500);
@@ -29,7 +32,7 @@ function reducer(s, a) {
     case 'viewPatient': return { ...s, audit: log(s, 'viewed record', a.patientId) };
     case 'register': {
       const n = s.patients.length + 300;
-      const p = { ...a.patient, id: `p${Date.now()}`, mrn: `EMR-${String(n).padStart(6, '0')}`, facilityId: FACILITY.id, growth: [], allergies: a.patient.allergies || [], problems: [] };
+      const p = { ...a.patient, id: `p${Date.now()}`, mrn: makeMrn(n), facilityId: FACILITY.id, growth: [], allergies: a.patient.allergies || [], problems: [], vaccines: {}, ids: a.patient.ids || [] };
       return { ...s, patients: [p, ...s.patients], audit: log(s, 'registered patient', p.id), lastCreated: p.id };
     }
     case 'checkIn': {
@@ -55,7 +58,11 @@ function reducer(s, a) {
       const e = { id: `e${Date.now()}`, patientId: a.patientId, date: new Date().toISOString().slice(0, 10), by: user?.name, signed: true, values: a.values, template: 'pediatrics@1', flags: a.flags, ...(a.telemed ? { telemed: a.telemed } : {}) };
       const patients = s.patients.map((p) => (p.id === a.patientId && a.values.weight ? { ...p, growth: [...p.growth, { date: e.date, weight: Number(a.values.weight) }] } : p));
       const tickets = s.tickets.map((t) => (t.patientId === a.patientId && t.step === 'consult' ? { ...t, step: 'done', stepSince: Date.now() } : t));
-      return { ...s, patients, tickets, encounters: [e, ...s.encounters], audit: log(s, 'signed visit', a.patientId) };
+      const obs = toObservations(ped, a.values, { patientId: a.patientId, encounterId: e.id, date: e.date });
+      const alerts = notifiableHits(ped, a.values).map((n) => ({ id: `al${Date.now()}${n.option}`, at: Date.now(), patientId: a.patientId, encounterId: e.id, disease: n.label.en, by: user?.name, status: 'new' }));
+      let audit = log(s, 'signed visit', a.patientId);
+      if (alerts.length) audit = log({ ...s, audit }, `notified ${alerts.map((x) => x.disease).join(', ')}`, a.patientId);
+      return { ...s, patients, tickets, encounters: [e, ...s.encounters], obs: [...s.obs, ...obs], alerts: [...alerts, ...s.alerts], audit };
     }
     case 'book': {
       const ap = { id: `a${Date.now()}`, status: 'booked', ...a.appointment };
@@ -66,6 +73,11 @@ function reducer(s, a) {
       const t = createSession({ patientId: a.patientId, clinician: user?.name, mode: a.mode });
       return { ...s, telemed: [t, ...s.telemed], audit: log(s, `made a ${a.mode} visit link`, a.patientId), lastTele: t.id };
     }
+    case 'merge': {
+      const r = mergePatients(s, a.keepId, a.dropId, s.userId);
+      return { ...s, ...r, audit: log(s, `merged ${a.dropMrn} into this record`, a.keepId) };
+    }
+    case 'alertSeen': return { ...s, alerts: s.alerts.map((x) => (x.id === a.id ? { ...x, status: 'reported' } : x)), audit: log(s, 'marked alert reported', a.id) };
     case 'teleUpdate':
       return { ...s, telemed: s.telemed.map((t) => (t.id === a.id ? { ...t, ...a.patch } : t)) };
     case 'teleEnd':

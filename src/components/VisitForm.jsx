@@ -66,7 +66,7 @@ function Field({ f, value, onChange, ctx, lang, computed }) {
   );
 }
 
-export default function VisitForm({ template, patient, ctx, initial, onSign, canSign, values: controlled, onValues, signLabel, highlight = {} }) {
+export default function VisitForm({ template, patient, ctx, initial, onSign, canSign, values: controlled, onValues, signLabel, highlight = {}, getChecks }) {
   const { i18n, t } = useTranslation();
   const lang = i18n.language;
   const [own, setOwn] = useState(initial || {});
@@ -77,6 +77,9 @@ export default function VisitForm({ template, patient, ctx, initial, onSign, can
   const all = { ...values, ...computed };
   const flags = raisedFlags(template, all, ctx);
   const missing = missingRequired(template, values, ctx);
+  const checks = getChecks ? getChecks(all) : [];
+  const [acked, setAcked] = useState({});
+  const blocking = checks.filter((c) => c.level === 'critical' && !acked[c.id]);
   const sections = template.sections.map((s) => ({ ...s, fields: s.fields.filter((f) => isVisible(f, values, ctx)) })).filter((s) => s.fields.length);
 
   return (
@@ -89,7 +92,7 @@ export default function VisitForm({ template, patient, ctx, initial, onSign, can
           })}
         </ol>
       </nav>
-      <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!missing.length) onSign(all, flags.map((f) => f.id)); }}>
+      <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!missing.length && !blocking.length) onSign(all, flags.map((f) => f.id)); }}>
         {flags.length > 0 && (
           <div role="status" className="mb-4 border-s-4 bg-paper-sheet border border-rule px-4 py-3" style={{ borderInlineStartColor: LEVEL_COLOR[flags[0].level] }}>
             {flags.map((f) => <p key={f.id} className="text-sm" style={{ color: LEVEL_COLOR[f.level] }}><span className="font-medium">{t(f.level)}:</span> {label(f.label, lang)}</p>)}
@@ -103,8 +106,24 @@ export default function VisitForm({ template, patient, ctx, initial, onSign, can
             </div>
           </section>
         ))}
+        {checks.length > 0 && (
+          <section aria-label="Before you sign" className="mb-4 bg-paper-sheet border border-rule px-5 py-4">
+            <h3 className="font-medium">Before you sign</h3>
+            <ul className="mt-2 space-y-2">
+              {checks.map((c) => (
+                <li key={c.id} className="text-sm flex gap-3">
+                  <span className="mt-1.5 h-2 w-2 rounded-full shrink-0" style={{ background: c.level === 'critical' ? LEVEL_COLOR.emergency : c.level === 'warning' ? LEVEL_COLOR.priority : '#2B3FB4' }} />
+                  <span className="flex-1">{c.text}
+                    {c.level === 'critical' && <label className="flex items-center gap-2 mt-1 text-ink-soft"><input type="checkbox" checked={Boolean(acked[c.id])} onChange={(e) => setAcked((a) => ({ ...a, [c.id]: e.target.checked }))} />I have checked this</label>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <div className="sticky bottom-16 md:bottom-0 bg-paper/95 backdrop-blur border-t border-rule py-3 flex flex-wrap items-center gap-3">
           <button className="btn-pen" disabled={!canSign} title={canSign ? '' : 'Only a clinician can sign a visit'}>{signLabel || t('signVisit')}</button>
+          {tried && blocking.length > 0 && <span className="text-sm text-triage-emergency">Tick the safety check above to sign.</span>}
           {tried && missing.length > 0 && <span className="text-sm text-triage-priority">{t('missing')}: {missing.length}. Fill the fields marked * to sign.</span>}
           {!tried && <span className="text-sm text-ink-faint">Signing locks the visit. Later changes are added as amendments.</span>}
         </div>

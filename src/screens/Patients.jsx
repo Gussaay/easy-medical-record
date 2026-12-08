@@ -5,16 +5,20 @@ import { useStore } from '../data/store.jsx';
 import { ageLabel } from '../lib/growth.js';
 import { can } from '../lib/access.js';
 import { PageHead, NoAccess } from '../components/ui.jsx';
+import { findDuplicates, checkMrn } from '../lib/identity.js';
 
 const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, '');
 
-function Register({ onDone, onCancel }) {
+function Register({ onDone, onCancel, patients }) {
   const { t } = useTranslation();
-  const [f, setF] = useState({ name: '', sex: 'female', dob: '', guardian: '', phone: '', allergies: '' });
+  const [f, setF] = useState({ name: '', sex: 'female', dob: '', guardian: '', phone: '', allergies: '', nationalId: '' });
+  const [override, setOverride] = useState(false);
+  const ids = f.nationalId ? [{ type: 'national', value: f.nationalId.trim() }] : [];
+  const dups = f.name.length > 3 ? findDuplicates({ name: f.name, dob: f.dob, phone: f.phone, ids }, patients) : [];
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <form className="mx-5 md:mx-8 mb-6 border border-rule bg-paper-sheet rounded-slip p-5 grid gap-4 md:grid-cols-3"
-      onSubmit={(e) => { e.preventDefault(); onDone({ ...f, allergies: f.allergies ? f.allergies.split(',').map((a) => a.trim()).filter(Boolean) : [] }); }}>
+      onSubmit={(e) => { e.preventDefault(); if (dups.length && !override) return; const { nationalId, ...rest } = f; onDone({ ...rest, ids, allergies: f.allergies ? f.allergies.split(',').map((a) => a.trim()).filter(Boolean) : [] }); }}>
       <label className="text-sm md:col-span-2">{t('name')}<input required className="field mt-1" value={f.name} onChange={set('name')} /></label>
       <label className="text-sm">Date of birth<input required type="date" className="field mt-1" value={f.dob} onChange={set('dob')} max={new Date().toISOString().slice(0, 10)} /></label>
       <fieldset className="text-sm"><legend>{t('sex')}</legend>
@@ -22,8 +26,18 @@ function Register({ onDone, onCancel }) {
       </fieldset>
       <label className="text-sm">{t('guardian')}<input className="field mt-1" value={f.guardian} onChange={set('guardian')} /></label>
       <label className="text-sm">{t('phone')}<input className="field mt-1" inputMode="tel" value={f.phone} onChange={set('phone')} /></label>
+      <label className="text-sm">National ID<input className="field mt-1 num" inputMode="numeric" value={f.nationalId} onChange={set('nationalId')} /></label>
       <label className="text-sm md:col-span-2">{t('allergies')}<input className="field mt-1" placeholder="Separate with commas" value={f.allergies} onChange={set('allergies')} /></label>
-      <div className="flex items-end gap-2"><button className="btn-pen">{t('registerPatient')}</button><button type="button" className="btn-line" onClick={onCancel}>{t('cancel')}</button></div>
+      {dups.length > 0 && (
+        <div role="alert" className="md:col-span-3 border-s-4 border-triage-priority bg-paper px-4 py-3">
+          <p className="text-sm font-medium">This child may already be registered</p>
+          <ul className="mt-1 text-sm">
+            {dups.slice(0, 3).map((d) => <li key={d.patient.id} className="py-1"><Link className="text-pen font-medium" to={`/patients/${d.patient.id}`}>{d.patient.name}</Link> <span className="num text-ink-soft">{d.patient.mrn} · born {d.patient.dob}</span> <span className="text-ink-faint">({d.reasons.join(', ')})</span></li>)}
+          </ul>
+          <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />None of these is the same child. Register a new record.</label>
+        </div>
+      )}
+      <div className="flex items-end gap-2"><button className="btn-pen" disabled={dups.length > 0 && !override}>{t('registerPatient')}</button><button type="button" className="btn-line" onClick={onCancel}>{t('cancel')}</button></div>
     </form>
   );
 }
@@ -36,17 +50,20 @@ export default function Patients() {
   const [adding, setAdding] = useState(false);
   const inQueue = new Set(state.tickets.filter((x) => x.step !== 'done').map((x) => x.patientId));
   const last = useMemo(() => { const m = {}; for (const e of state.encounters) if (!m[e.patientId] || e.date > m[e.patientId]) m[e.patientId] = e.date; return m; }, [state.encounters]);
-  const rows = state.patients.filter((p) => !q || norm(p.name).includes(norm(q)) || norm(p.mrn).includes(norm(q)) || norm(p.phone).includes(norm(q)));
+  const live = state.patients.filter((p) => !p.mergedInto);
+  const mrnState = /^emr/i.test(q.trim()) ? checkMrn(q) : null;
+  const rows = live.filter((p) => !q || (p.ids || []).some((x) => x.value && norm(x.value).includes(norm(q))) || norm(p.name).includes(norm(q)) || norm(p.mrn).includes(norm(q)) || norm(p.phone).includes(norm(q)));
   if (!can(user, 'patient.readNames')) return <NoAccess />;
 
   return (
     <div className="pb-24">
-      <PageHead title={t('patients')} sub={`${state.patients.length} registered at this facility`}>
+      <PageHead title={t('patients')} sub={`${live.length} registered at this facility`}>
         {can(user, 'patient.register') && <button className="btn-pen" onClick={() => setAdding(true)}>{t('registerPatient')}</button>}
       </PageHead>
-      {adding && <Register onCancel={() => setAdding(false)} onDone={(p) => { dispatch({ type: 'register', patient: p }); setAdding(false); }} />}
+      {adding && <Register patients={live} onCancel={() => setAdding(false)} onDone={(p) => { dispatch({ type: 'register', patient: p }); setAdding(false); }} />}
       <div className="px-5 md:px-8">
         <input type="search" className="field max-w-md h-11" placeholder={t('searchPatients')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('searchPatients')} />
+        {mrnState === 'bad-check' && <p className="text-sm text-triage-priority mt-1">That record number has a typing error: its last digit does not match. Check the card again.</p>}
         <table className="mt-4 w-full text-sm bg-paper-sheet border border-rule">
           <thead className="text-ink-soft text-start">
             <tr className="border-b border-rule">

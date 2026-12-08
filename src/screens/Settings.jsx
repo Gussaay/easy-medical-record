@@ -48,7 +48,7 @@ export default function Settings() {
           <h2 className="font-medium">Specialty templates</h2>
           <table className="w-full text-sm mt-3">
             <tbody>
-              <tr className="border-t border-rule"><td className="py-2.5">{label(ped.title, 'en')}</td><td className="num text-ink-soft">v{ped.version}</td><td className="text-ink-soft">{ped.sections.length} sections, {allFields(ped).length} fields, {ped.flags.length} alerts</td><td className={errors.length ? 'text-triage-emergency' : 'text-triage-routine'}>{errors.length ? `${errors.length} problems` : 'Published'}</td></tr>
+              <tr className="border-t border-rule"><td className="py-2.5">{label(ped.title, 'en')}</td><td className="num text-ink-soft">v{ped.version}</td><td className="text-ink-soft">{ped.sections.length} sections, {allFields(ped).length} fields, {ped.flags.length} alerts, {allFields(ped).filter((f) => f.code).length + allFields(ped).flatMap((f) => f.options || []).filter((o) => o.code).length} coded (ICD-10, LOINC)</td><td className={errors.length ? 'text-triage-emergency' : 'text-triage-routine'}>{errors.length ? `${errors.length} problems` : 'Published'}</td></tr>
               <tr className="border-t border-rule text-ink-faint"><td className="py-2.5">Internal medicine</td><td /><td colSpan="2">Planned for phase 5</td></tr>
             </tbody>
           </table>

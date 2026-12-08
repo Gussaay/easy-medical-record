@@ -27,7 +27,11 @@
       36.5,
       37.5
      ],
-     "required": true
+     "required": true,
+     "code": {
+      "system": "LOINC",
+      "value": "8310-5"
+     }
     },
     {
      "id": "resp_rate",
@@ -71,7 +75,11 @@
        ]
       }
      ],
-     "required": true
+     "required": true,
+     "code": {
+      "system": "LOINC",
+      "value": "9279-1"
+     }
     },
     {
      "id": "heart_rate",
@@ -106,7 +114,11 @@
         120
        ]
       }
-     ]
+     ],
+     "code": {
+      "system": "LOINC",
+      "value": "8867-4"
+     }
     },
     {
      "id": "spo2",
@@ -119,7 +131,11 @@
      "normal": [
       94,
       100
-     ]
+     ],
+     "code": {
+      "system": "LOINC",
+      "value": "59408-5"
+     }
     },
     {
      "id": "weight",
@@ -130,7 +146,11 @@
       "en": "Weight",
       "ar": "الوزن"
      },
-     "required": true
+     "required": true,
+     "code": {
+      "system": "LOINC",
+      "value": "29463-7"
+     }
     },
     {
      "id": "length",
@@ -141,7 +161,11 @@
       "en": "Length or height",
       "ar": "الطول"
      },
-     "required": true
+     "required": true,
+     "code": {
+      "system": "LOINC",
+      "value": "8302-2"
+     }
     },
     {
      "id": "head_circ",
@@ -155,7 +179,11 @@
      "ageMonths": [
       0,
       24
-     ]
+     ],
+     "code": {
+      "system": "LOINC",
+      "value": "9843-4"
+     }
     },
     {
      "id": "muac",
@@ -618,6 +646,10 @@
        "label": {
         "en": "Severe pneumonia",
         "ar": "التهاب رئوي شديد"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "J18.9"
        }
       },
       {
@@ -625,6 +657,10 @@
        "label": {
         "en": "Pneumonia",
         "ar": "التهاب رئوي"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "J18.9"
        }
       },
       {
@@ -632,6 +668,10 @@
        "label": {
         "en": "No pneumonia: cough or cold",
         "ar": "لا يوجد التهاب رئوي: سعال أو زكام"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "J06.9"
        }
       },
       {
@@ -639,6 +679,10 @@
        "label": {
         "en": "Severe dehydration",
         "ar": "جفاف شديد"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "E86"
        }
       },
       {
@@ -646,6 +690,10 @@
        "label": {
         "en": "Some dehydration",
         "ar": "بعض الجفاف"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "E86"
        }
       },
       {
@@ -653,6 +701,10 @@
        "label": {
         "en": "No dehydration",
         "ar": "لا يوجد جفاف"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "A09"
        }
       },
       {
@@ -660,6 +712,10 @@
        "label": {
         "en": "Malaria",
         "ar": "ملاريا"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "B54"
        }
       },
       {
@@ -667,6 +723,10 @@
        "label": {
         "en": "Fever, no malaria",
         "ar": "حمى بدون ملاريا"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "R50.9"
        }
       },
       {
@@ -674,6 +734,10 @@
        "label": {
         "en": "Severe acute malnutrition",
         "ar": "سوء تغذية حاد شديد"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "E43"
        }
       },
       {
@@ -681,6 +745,39 @@
        "label": {
         "en": "Moderate acute malnutrition",
         "ar": "سوء تغذية حاد متوسط"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "E44.0"
+       }
+      },
+      {
+       "value": "measles",
+       "label": {
+        "en": "Measles (suspected)",
+        "ar": "حصبة (مشتبه بها)"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "B05.9"
+       }
+      },
+      {
+       "value": "cholera_suspected",
+       "label": {
+        "en": "Acute watery diarrhoea, suspected cholera",
+        "ar": "إسهال مائي حاد، اشتباه كوليرا"
+       },
+       "code": {
+        "system": "ICD-10",
+        "value": "A00.9"
+       }
+      },
+      {
+       "value": "afp",
+       "label": {
+        "en": "Acute flaccid paralysis",
+        "ar": "شلل رخو حاد"
        }
       }
      ]
@@ -822,7 +919,8 @@
    "when": {
     "field": "danger_signs",
     "op": "any"
-   }
+   },
+   "dhis2": null
   },
   {
    "id": "sam",
@@ -834,7 +932,8 @@
     "field": "classification",
     "op": "includes",
     "value": "sam"
-   }
+   },
+   "dhis2": null
   },
   {
    "id": "pneumonia",
@@ -846,7 +945,8 @@
     "field": "classification",
     "op": "includes",
     "value": "pneumonia"
-   }
+   },
+   "dhis2": null
   },
   {
    "id": "under_5",
@@ -858,6 +958,30 @@
     "field": "ageMonths",
     "op": "lt",
     "value": 60
+   },
+   "dhis2": null
+  }
+ ],
+ "notifiable": [
+  {
+   "option": "measles",
+   "label": {
+    "en": "Measles",
+    "ar": "الحصبة"
+   }
+  },
+  {
+   "option": "cholera_suspected",
+   "label": {
+    "en": "Suspected cholera",
+    "ar": "اشتباه الكوليرا"
+   }
+  },
+  {
+   "option": "afp",
+   "label": {
+    "en": "Acute flaccid paralysis",
+    "ar": "الشلل الرخو الحاد"
    }
   }
  ]

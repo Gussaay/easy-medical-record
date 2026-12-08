@@ -14,6 +14,7 @@ import VisitForm from '../components/VisitForm.jsx';
 import { NoAccess, LEVEL_COLOR } from '../components/ui.jsx';
 import JoinVisit from './JoinVisit.jsx';
 import ped from '../templates/pediatrics.v1.json';
+import { runChecks } from '../lib/cds.js';
 
 const F = Object.fromEntries(allFields(ped).map((f) => [f.id, f]));
 const show = (id, v, lang) => {
@@ -110,7 +111,7 @@ export default function TeleRoom() {
           {call.error && <p role="alert" className="mt-2 text-sm text-triage-priority">{call.error}</p>}
 
           <h2 className="text-lg mt-8 mb-3">{label(ped.title, lang)} by telemedicine <span className="text-sm text-ink-faint">Parent answers move in when you accept them</span></h2>
-          <VisitForm template={ped} patient={patient} ctx={ctx} canSign={can(user, 'note.sign')} values={values} onValues={setValues} highlight={flash} signLabel="Sign visit and end"
+          <VisitForm template={ped} patient={patient} ctx={ctx} canSign={can(user, 'note.sign')} values={values} onValues={setValues} highlight={flash} signLabel="Sign visit and end" getChecks={(v) => runChecks({ template: ped, values: v, patient, encounters: state.encounters })}
             onSign={(vals, flags) => {
               dispatch({ type: 'signEncounter', patientId: patient.id, values: vals, flags, telemed: { mode: call.mode || 'text', messages: messages.map(({ name, text, at }) => ({ name, text, at })), minutes: call.startedAt ? Math.round((Date.now() - call.startedAt) / 60000) : 0 } });
               ch.current?.send('end'); call.hangup(false); dispatch({ type: 'teleEnd', id: session.id });
