@@ -24,6 +24,18 @@ The demo needs no server. It keeps its changes in the browser's
 localStorage; Settings > Reset demo starts again. Use "Demo: sign in as" in
 the side rail to see what each role can do.
 
+## Deploying
+
+Firebase project: `easy-medical-records` (`.firebaserc`).
+
+```bash
+npm run build
+firebase deploy --only hosting,firestore:rules
+```
+
+The site is https://easy-medical-records.web.app. It serves the demo until
+phase 2 switches the data layer to Firestore.
+
 ## Where things are
 
 | Path | What it is |
