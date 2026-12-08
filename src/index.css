@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { font-family: theme('fontFamily.sans'); color: theme('colors.ink.DEFAULT'); background: theme('colors.paper.DEFAULT'); font-size: 15px; }
+  body { margin: 0; -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid theme('colors.pen.DEFAULT'); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+}
+
+@layer components {
+  /* Faint chart-paper grid behind record pages. */
+  .chart-paper {
+    background-color: theme('colors.paper.DEFAULT');
+    background-image:
+      linear-gradient(theme('colors.paper.grid') 1px, transparent 1px),
+      linear-gradient(90deg, theme('colors.paper.grid') 1px, transparent 1px);
+    background-size: 8px 8px;
+  }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-slip px-4 h-10 text-sm font-medium transition-colors; }
+  .btn-pen { @apply btn bg-pen text-white hover:bg-pen-deep; }
+  .btn-line { @apply btn border border-rule bg-paper-sheet text-ink hover:border-ink-faint; }
+  .field { @apply w-full h-10 rounded-slip border border-rule bg-paper-sheet px-3 text-ink placeholder:text-ink-faint focus:border-pen focus:outline-none; }
+  .ruled > * + * { @apply border-t border-rule; }
+}

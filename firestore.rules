@@ -1,0 +1,105 @@
+rules_version = '2';
+
+// =============================================================================
+// Easy Medical Record: Firestore security rules (phase 2 draft)
+//
+// Mirrors src/lib/access.js. Change the two together; tests/rules (phase 2)
+// runs both against the Firestore emulator.
+//
+// Principles:
+//   * No public reads or writes anywhere. Every path needs a signed-in user
+//     with a role at the facility that holds the record.
+//   * Roles live in staff/{uid}, written only by a facility admin through a
+//     Cloud Function. A user can never grant themselves a role.
+//   * Signed encounters are never updated or deleted; corrections are new
+//     amendment documents.
+//   * audit/ is written only by the server (Admin SDK bypasses rules).
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function staff() { return get(/databases/$(database)/documents/staff/$(request.auth.uid)).data; }
+    function hasRole(r) { return signedIn() && r in staff().roles; }
+    function anyRole(rs) { return signedIn() && staff().roles.hasAny(rs); }
+    function atFacility(f) { return signedIn() && f in staff().facilities; }
+    function liveShare(patientId) {
+      let s = /databases/$(database)/documents/shares/$(patientId + '_' + request.auth.uid);
+      return exists(s) && get(s).data.revoked == false && get(s).data.expiresAt > request.time;
+    }
+
+    match /staff/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || hasRole('facility_admin'));
+      allow write: if false; // Cloud Function only
+    }
+
+    match /facilities/{id} {
+      allow read: if atFacility(id);
+      allow write: if false;
+    }
+
+    match /patients/{pid} {
+      allow read: if (atFacility(resource.data.facilityId) && anyRole(['receptionist', 'nurse', 'clinician', 'clinic_lead', 'facility_admin']))
+                  || (hasRole('clinician') && liveShare(pid));
+      allow create: if atFacility(request.resource.data.facilityId) && hasRole('receptionist');
+      allow update: if atFacility(resource.data.facilityId) && anyRole(['receptionist', 'clinician'])
+                    && request.resource.data.facilityId == resource.data.facilityId
+                    && request.resource.data.mrn == resource.data.mrn;
+      allow delete: if false;
+
+      match /encounters/{eid} {
+        function patient() { return get(/databases/$(database)/documents/patients/$(pid)).data; }
+        allow read: if (atFacility(patient().facilityId) && anyRole(['clinician', 'clinic_lead', 'facility_admin', 'nurse']))
+                    || (hasRole('clinician') && liveShare(pid));
+        allow create: if atFacility(patient().facilityId) && hasRole('clinician')
+                      && request.resource.data.by == request.auth.uid;
+        // A draft can change until it is signed; a signed visit never changes.
+        allow update: if atFacility(patient().facilityId) && hasRole('clinician')
+                      && resource.data.by == request.auth.uid && resource.data.signed == false;
+        allow delete: if false;
+
+        match /amendments/{aid} {
+          allow read: if atFacility(patient().facilityId) && anyRole(['clinician', 'clinic_lead', 'facility_admin']);
+          allow create: if atFacility(patient().facilityId) && hasRole('clinician')
+                        && request.resource.data.by == request.auth.uid
+                        && request.resource.data.reason is string && request.resource.data.reason.size() > 3;
+          allow update, delete: if false;
+        }
+      }
+    }
+
+    match /queue/{clinicId}/tickets/{tid} {
+      allow read: if atFacility(resource.data.facilityId);
+      allow create: if atFacility(request.resource.data.facilityId) && anyRole(['receptionist', 'nurse']);
+      allow update: if atFacility(resource.data.facilityId) && anyRole(['receptionist', 'nurse', 'clinician', 'clinic_lead']);
+      allow delete: if false;
+    }
+
+    match /appointments/{aid} {
+      allow read: if atFacility(resource.data.facilityId);
+      allow create, update: if atFacility(request.resource.data.facilityId) && anyRole(['receptionist', 'clinician', 'clinic_lead']);
+      allow delete: if false;
+    }
+
+    match /templates/{specialty}/versions/{v} {
+      allow read: if signedIn();
+      allow write: if false; // proposed and published through a Cloud Function (two-person rule)
+    }
+
+    match /aggregates/{facility}/{rest=**} {
+      allow read: if atFacility(facility) || hasRole('data_viewer');
+      allow write: if false;
+    }
+
+    match /shares/{id} {
+      allow read: if signedIn() && (resource.data.toUid == request.auth.uid || resource.data.byUid == request.auth.uid);
+      allow write: if false; // Cloud Function: records consent and writes the audit entry
+    }
+
+    match /audit/{id} {
+      allow read: if hasRole('clinic_lead') || hasRole('facility_admin');
+      allow write: if false;
+    }
+  }
+}

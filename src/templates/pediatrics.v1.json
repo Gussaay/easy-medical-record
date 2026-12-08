@@ -1,0 +1,864 @@
+{
+ "id": "pediatrics",
+ "specialty": "pediatrics",
+ "version": 1,
+ "title": {
+  "en": "Pediatric visit",
+  "ar": "زيارة طب الأطفال"
+ },
+ "sections": [
+  {
+   "id": "vitals",
+   "title": {
+    "en": "Vitals and growth",
+    "ar": "العلامات الحيوية والنمو"
+   },
+   "fields": [
+    {
+     "id": "temp",
+     "type": "number",
+     "unit": "°C",
+     "step": 0.1,
+     "label": {
+      "en": "Temperature",
+      "ar": "درجة الحرارة"
+     },
+     "normal": [
+      36.5,
+      37.5
+     ],
+     "required": true
+    },
+    {
+     "id": "resp_rate",
+     "type": "number",
+     "unit": "/min",
+     "label": {
+      "en": "Breathing rate",
+      "ar": "معدل التنفس"
+     },
+     "normalByAge": [
+      {
+       "from": 0,
+       "to": 1,
+       "range": [
+        30,
+        59
+       ]
+      },
+      {
+       "from": 2,
+       "to": 11,
+       "range": [
+        25,
+        49
+       ]
+      },
+      {
+       "from": 12,
+       "to": 59,
+       "range": [
+        20,
+        39
+       ]
+      },
+      {
+       "from": 60,
+       "to": 216,
+       "range": [
+        14,
+        30
+       ]
+      }
+     ],
+     "required": true
+    },
+    {
+     "id": "heart_rate",
+     "type": "number",
+     "unit": "/min",
+     "label": {
+      "en": "Heart rate",
+      "ar": "معدل النبض"
+     },
+     "normalByAge": [
+      {
+       "from": 0,
+       "to": 11,
+       "range": [
+        100,
+        160
+       ]
+      },
+      {
+       "from": 12,
+       "to": 59,
+       "range": [
+        90,
+        140
+       ]
+      },
+      {
+       "from": 60,
+       "to": 216,
+       "range": [
+        70,
+        120
+       ]
+      }
+     ]
+    },
+    {
+     "id": "spo2",
+     "type": "number",
+     "unit": "%",
+     "label": {
+      "en": "Oxygen saturation",
+      "ar": "تشبع الأكسجين"
+     },
+     "normal": [
+      94,
+      100
+     ]
+    },
+    {
+     "id": "weight",
+     "type": "number",
+     "unit": "kg",
+     "step": 0.1,
+     "label": {
+      "en": "Weight",
+      "ar": "الوزن"
+     },
+     "required": true
+    },
+    {
+     "id": "length",
+     "type": "number",
+     "unit": "cm",
+     "step": 0.1,
+     "label": {
+      "en": "Length or height",
+      "ar": "الطول"
+     },
+     "required": true
+    },
+    {
+     "id": "head_circ",
+     "type": "number",
+     "unit": "cm",
+     "step": 0.1,
+     "label": {
+      "en": "Head circumference",
+      "ar": "محيط الرأس"
+     },
+     "ageMonths": [
+      0,
+      24
+     ]
+    },
+    {
+     "id": "muac",
+     "type": "number",
+     "unit": "mm",
+     "label": {
+      "en": "MUAC",
+      "ar": "محيط منتصف الذراع"
+     },
+     "ageMonths": [
+      6,
+      59
+     ],
+     "normal": [
+      125,
+      200
+     ]
+    },
+    {
+     "id": "wfa_z",
+     "type": "computed",
+     "compute": "wfaZ",
+     "unit": "z",
+     "label": {
+      "en": "Weight-for-age",
+      "ar": "الوزن مقابل العمر"
+     }
+    }
+   ]
+  },
+  {
+   "id": "danger",
+   "title": {
+    "en": "Danger signs",
+    "ar": "علامات الخطر العامة"
+   },
+   "fields": [
+    {
+     "id": "danger_signs",
+     "type": "multi",
+     "ageMonths": [
+      2,
+      59
+     ],
+     "label": {
+      "en": "General danger signs",
+      "ar": "علامات الخطر العامة"
+     },
+     "options": [
+      {
+       "value": "cannot_drink",
+       "label": {
+        "en": "Not able to drink or breastfeed",
+        "ar": "لا يستطيع الشرب أو الرضاعة"
+       }
+      },
+      {
+       "value": "vomits_all",
+       "label": {
+        "en": "Vomits everything",
+        "ar": "يتقيأ كل شيء"
+       }
+      },
+      {
+       "value": "convulsions",
+       "label": {
+        "en": "Convulsions",
+        "ar": "تشنجات"
+       }
+      },
+      {
+       "value": "lethargic",
+       "label": {
+        "en": "Lethargic or unconscious",
+        "ar": "خامل أو فاقد للوعي"
+       }
+      }
+     ]
+    },
+    {
+     "id": "young_infant_signs",
+     "type": "multi",
+     "ageMonths": [
+      0,
+      1
+     ],
+     "label": {
+      "en": "Young infant danger signs",
+      "ar": "علامات الخطر لدى الرضيع الصغير"
+     },
+     "options": [
+      {
+       "value": "not_feeding",
+       "label": {
+        "en": "Not feeding well",
+        "ar": "لا يرضع جيداً"
+       }
+      },
+      {
+       "value": "convulsions",
+       "label": {
+        "en": "Convulsions",
+        "ar": "تشنجات"
+       }
+      },
+      {
+       "value": "chest_indrawing",
+       "label": {
+        "en": "Severe chest indrawing",
+        "ar": "انسحاب شديد في الصدر"
+       }
+      },
+      {
+       "value": "fever_or_low_temp",
+       "label": {
+        "en": "Fever or low body temperature",
+        "ar": "حمى أو انخفاض حرارة الجسم"
+       }
+      },
+      {
+       "value": "movement_only_stimulated",
+       "label": {
+        "en": "Moves only when stimulated",
+        "ar": "يتحرك فقط عند التنبيه"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "complaint",
+   "title": {
+    "en": "Presenting complaint",
+    "ar": "الشكوى الرئيسية"
+   },
+   "fields": [
+    {
+     "id": "main_complaint",
+     "type": "longtext",
+     "required": true,
+     "label": {
+      "en": "Main complaint, in the parent's words",
+      "ar": "الشكوى الرئيسية كما يصفها ولي الأمر"
+     }
+    },
+    {
+     "id": "symptoms",
+     "type": "multi",
+     "label": {
+      "en": "Main symptoms",
+      "ar": "الأعراض الرئيسية"
+     },
+     "options": [
+      {
+       "value": "cough",
+       "label": {
+        "en": "Cough or difficult breathing",
+        "ar": "سعال أو صعوبة في التنفس"
+       }
+      },
+      {
+       "value": "diarrhoea",
+       "label": {
+        "en": "Diarrhoea",
+        "ar": "إسهال"
+       }
+      },
+      {
+       "value": "fever",
+       "label": {
+        "en": "Fever",
+        "ar": "حمى"
+       }
+      },
+      {
+       "value": "ear",
+       "label": {
+        "en": "Ear problem",
+        "ar": "مشكلة في الأذن"
+       }
+      }
+     ]
+    },
+    {
+     "id": "cough_days",
+     "type": "number",
+     "unit": "days",
+     "label": {
+      "en": "Cough for how long",
+      "ar": "مدة السعال"
+     },
+     "showIf": {
+      "field": "symptoms",
+      "op": "includes",
+      "value": "cough"
+     }
+    },
+    {
+     "id": "chest_indrawing",
+     "type": "boolean",
+     "label": {
+      "en": "Chest indrawing",
+      "ar": "انسحاب الصدر"
+     },
+     "showIf": {
+      "field": "symptoms",
+      "op": "includes",
+      "value": "cough"
+     }
+    },
+    {
+     "id": "diarrhoea_days",
+     "type": "number",
+     "unit": "days",
+     "label": {
+      "en": "Diarrhoea for how long",
+      "ar": "مدة الإسهال"
+     },
+     "showIf": {
+      "field": "symptoms",
+      "op": "includes",
+      "value": "diarrhoea"
+     }
+    },
+    {
+     "id": "blood_in_stool",
+     "type": "boolean",
+     "label": {
+      "en": "Blood in stool",
+      "ar": "دم في البراز"
+     },
+     "showIf": {
+      "field": "symptoms",
+      "op": "includes",
+      "value": "diarrhoea"
+     }
+    },
+    {
+     "id": "fever_days",
+     "type": "number",
+     "unit": "days",
+     "label": {
+      "en": "Fever for how long",
+      "ar": "مدة الحمى"
+     },
+     "showIf": {
+      "field": "symptoms",
+      "op": "includes",
+      "value": "fever"
+     }
+    }
+   ]
+  },
+  {
+   "id": "history",
+   "title": {
+    "en": "Feeding and history",
+    "ar": "التغذية والتاريخ المرضي"
+   },
+   "fields": [
+    {
+     "id": "feeding",
+     "type": "choice",
+     "label": {
+      "en": "Feeding",
+      "ar": "التغذية"
+     },
+     "options": [
+      {
+       "value": "exclusive_bf",
+       "label": {
+        "en": "Exclusive breastfeeding",
+        "ar": "رضاعة طبيعية حصرية"
+       }
+      },
+      {
+       "value": "mixed",
+       "label": {
+        "en": "Breast milk and other milk",
+        "ar": "رضاعة مختلطة"
+       }
+      },
+      {
+       "value": "formula",
+       "label": {
+        "en": "Formula only",
+        "ar": "حليب صناعي فقط"
+       }
+      },
+      {
+       "value": "family_food",
+       "label": {
+        "en": "Family food",
+        "ar": "طعام الأسرة"
+       }
+      }
+     ]
+    },
+    {
+     "id": "birth_weight",
+     "type": "number",
+     "unit": "kg",
+     "step": 0.1,
+     "label": {
+      "en": "Birth weight",
+      "ar": "وزن الولادة"
+     }
+    },
+    {
+     "id": "gestation",
+     "type": "number",
+     "unit": "weeks",
+     "label": {
+      "en": "Gestation at birth",
+      "ar": "عمر الحمل عند الولادة"
+     }
+    },
+    {
+     "id": "allergies_note",
+     "type": "text",
+     "label": {
+      "en": "New allergies",
+      "ar": "حساسية جديدة"
+     }
+    }
+   ]
+  },
+  {
+   "id": "immunization",
+   "title": {
+    "en": "Immunization",
+    "ar": "التطعيم"
+   },
+   "fields": [
+    {
+     "id": "vaccines_today",
+     "type": "multi",
+     "label": {
+      "en": "Doses given today",
+      "ar": "الجرعات المعطاة اليوم"
+     },
+     "options": [
+      {
+       "value": "bcg",
+       "label": {
+        "en": "BCG",
+        "ar": "بي سي جي"
+       }
+      },
+      {
+       "value": "opv",
+       "label": {
+        "en": "OPV",
+        "ar": "شلل الأطفال الفموي"
+       }
+      },
+      {
+       "value": "penta",
+       "label": {
+        "en": "Pentavalent",
+        "ar": "الخماسي"
+       }
+      },
+      {
+       "value": "pcv",
+       "label": {
+        "en": "Pneumococcal",
+        "ar": "المكورات الرئوية"
+       }
+      },
+      {
+       "value": "rota",
+       "label": {
+        "en": "Rotavirus",
+        "ar": "الروتا"
+       }
+      },
+      {
+       "value": "ipv",
+       "label": {
+        "en": "IPV",
+        "ar": "شلل الأطفال المعطل"
+       }
+      },
+      {
+       "value": "measles",
+       "label": {
+        "en": "Measles",
+        "ar": "الحصبة"
+       }
+      }
+     ]
+    },
+    {
+     "id": "card_seen",
+     "type": "boolean",
+     "label": {
+      "en": "Vaccination card seen",
+      "ar": "تم الاطلاع على كرت التطعيم"
+     }
+    }
+   ]
+  },
+  {
+   "id": "development",
+   "title": {
+    "en": "Development",
+    "ar": "النمو والتطور"
+   },
+   "fields": [
+    {
+     "id": "milestones_concern",
+     "type": "boolean",
+     "label": {
+      "en": "Concern about milestones",
+      "ar": "قلق بشأن مراحل التطور"
+     }
+    },
+    {
+     "id": "milestones_note",
+     "type": "text",
+     "label": {
+      "en": "Which milestone",
+      "ar": "أي مرحلة"
+     },
+     "showIf": {
+      "field": "milestones_concern",
+      "op": "eq",
+      "value": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "assessment",
+   "title": {
+    "en": "Assessment and plan",
+    "ar": "التقييم والخطة"
+   },
+   "fields": [
+    {
+     "id": "classification",
+     "type": "multi",
+     "required": true,
+     "label": {
+      "en": "Classification",
+      "ar": "التصنيف"
+     },
+     "options": [
+      {
+       "value": "very_severe_disease",
+       "label": {
+        "en": "Very severe disease",
+        "ar": "مرض شديد جداً"
+       }
+      },
+      {
+       "value": "severe_pneumonia",
+       "label": {
+        "en": "Severe pneumonia",
+        "ar": "التهاب رئوي شديد"
+       }
+      },
+      {
+       "value": "pneumonia",
+       "label": {
+        "en": "Pneumonia",
+        "ar": "التهاب رئوي"
+       }
+      },
+      {
+       "value": "cough_cold",
+       "label": {
+        "en": "No pneumonia: cough or cold",
+        "ar": "لا يوجد التهاب رئوي: سعال أو زكام"
+       }
+      },
+      {
+       "value": "severe_dehydration",
+       "label": {
+        "en": "Severe dehydration",
+        "ar": "جفاف شديد"
+       }
+      },
+      {
+       "value": "some_dehydration",
+       "label": {
+        "en": "Some dehydration",
+        "ar": "بعض الجفاف"
+       }
+      },
+      {
+       "value": "no_dehydration",
+       "label": {
+        "en": "No dehydration",
+        "ar": "لا يوجد جفاف"
+       }
+      },
+      {
+       "value": "malaria",
+       "label": {
+        "en": "Malaria",
+        "ar": "ملاريا"
+       }
+      },
+      {
+       "value": "fever_no_malaria",
+       "label": {
+        "en": "Fever, no malaria",
+        "ar": "حمى بدون ملاريا"
+       }
+      },
+      {
+       "value": "sam",
+       "label": {
+        "en": "Severe acute malnutrition",
+        "ar": "سوء تغذية حاد شديد"
+       }
+      },
+      {
+       "value": "mam",
+       "label": {
+        "en": "Moderate acute malnutrition",
+        "ar": "سوء تغذية حاد متوسط"
+       }
+      }
+     ]
+    },
+    {
+     "id": "diagnosis",
+     "type": "text",
+     "label": {
+      "en": "Other diagnosis",
+      "ar": "تشخيص آخر"
+     }
+    },
+    {
+     "id": "plan",
+     "type": "longtext",
+     "required": true,
+     "label": {
+      "en": "Treatment and advice",
+      "ar": "العلاج والنصائح"
+     }
+    },
+    {
+     "id": "follow_up_days",
+     "type": "number",
+     "unit": "days",
+     "label": {
+      "en": "Follow up in",
+      "ar": "المتابعة بعد"
+     }
+    }
+   ]
+  }
+ ],
+ "flags": [
+  {
+   "id": "danger_sign",
+   "level": "emergency",
+   "when": {
+    "field": "danger_signs",
+    "op": "any"
+   },
+   "label": {
+    "en": "General danger sign",
+    "ar": "علامة خطر عامة"
+   }
+  },
+  {
+   "id": "young_infant_danger",
+   "level": "emergency",
+   "when": {
+    "field": "young_infant_signs",
+    "op": "any"
+   },
+   "label": {
+    "en": "Young infant danger sign",
+    "ar": "علامة خطر لدى الرضيع"
+   }
+  },
+  {
+   "id": "hypoxia",
+   "level": "emergency",
+   "when": {
+    "field": "spo2",
+    "op": "lt",
+    "value": 90
+   },
+   "label": {
+    "en": "Oxygen saturation below 90%",
+    "ar": "تشبع الأكسجين أقل من 90٪"
+   }
+  },
+  {
+   "id": "sam_muac",
+   "level": "emergency",
+   "when": {
+    "field": "muac",
+    "op": "lt",
+    "value": 115
+   },
+   "label": {
+    "en": "MUAC below 115 mm",
+    "ar": "محيط الذراع أقل من 115 ملم"
+   }
+  },
+  {
+   "id": "high_fever",
+   "level": "priority",
+   "when": {
+    "field": "temp",
+    "op": "gte",
+    "value": 38.5
+   },
+   "label": {
+    "en": "Temperature 38.5 °C or above",
+    "ar": "حرارة 38.5 أو أكثر"
+   }
+  },
+  {
+   "id": "severe_underweight",
+   "level": "priority",
+   "when": {
+    "field": "wfa_z",
+    "op": "lt",
+    "value": -3
+   },
+   "label": {
+    "en": "Weight-for-age below -3 z",
+    "ar": "الوزن مقابل العمر أقل من -3"
+   }
+  },
+  {
+   "id": "dysentery",
+   "level": "priority",
+   "when": {
+    "field": "blood_in_stool",
+    "op": "eq",
+    "value": true
+   },
+   "label": {
+    "en": "Blood in stool",
+    "ar": "دم في البراز"
+   }
+  }
+ ],
+ "summary": [
+  "weight",
+  "length",
+  "muac",
+  "wfa_z",
+  "temp"
+ ],
+ "indicators": [
+  {
+   "id": "danger_sign_cases",
+   "label": {
+    "en": "Danger-sign cases",
+    "ar": "حالات علامات الخطر"
+   },
+   "when": {
+    "field": "danger_signs",
+    "op": "any"
+   }
+  },
+  {
+   "id": "sam",
+   "label": {
+    "en": "Severe acute malnutrition",
+    "ar": "سوء التغذية الحاد الشديد"
+   },
+   "when": {
+    "field": "classification",
+    "op": "includes",
+    "value": "sam"
+   }
+  },
+  {
+   "id": "pneumonia",
+   "label": {
+    "en": "Pneumonia",
+    "ar": "الالتهاب الرئوي"
+   },
+   "when": {
+    "field": "classification",
+    "op": "includes",
+    "value": "pneumonia"
+   }
+  },
+  {
+   "id": "under_5",
+   "label": {
+    "en": "Visits under 5 years",
+    "ar": "زيارات دون الخامسة"
+   },
+   "when": {
+    "field": "ageMonths",
+    "op": "lt",
+    "value": 60
+   }
+  }
+ ]
+}

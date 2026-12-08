@@ -1,0 +1,82 @@
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useStore } from '../data/store.jsx';
+import { ageLabel } from '../lib/growth.js';
+import { can } from '../lib/access.js';
+import { PageHead, NoAccess } from '../components/ui.jsx';
+
+const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, '');
+
+function Register({ onDone, onCancel }) {
+  const { t } = useTranslation();
+  const [f, setF] = useState({ name: '', sex: 'female', dob: '', guardian: '', phone: '', allergies: '' });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <form className="mx-5 md:mx-8 mb-6 border border-rule bg-paper-sheet rounded-slip p-5 grid gap-4 md:grid-cols-3"
+      onSubmit={(e) => { e.preventDefault(); onDone({ ...f, allergies: f.allergies ? f.allergies.split(',').map((a) => a.trim()).filter(Boolean) : [] }); }}>
+      <label className="text-sm md:col-span-2">{t('name')}<input required className="field mt-1" value={f.name} onChange={set('name')} /></label>
+      <label className="text-sm">Date of birth<input required type="date" className="field mt-1" value={f.dob} onChange={set('dob')} max={new Date().toISOString().slice(0, 10)} /></label>
+      <fieldset className="text-sm"><legend>{t('sex')}</legend>
+        <div className="mt-1 flex gap-2">{['female', 'male'].map((s) => <label key={s} className="flex items-center gap-2 h-10"><input type="radio" name="sex" checked={f.sex === s} onChange={() => setF({ ...f, sex: s })} />{t(s)}</label>)}</div>
+      </fieldset>
+      <label className="text-sm">{t('guardian')}<input className="field mt-1" value={f.guardian} onChange={set('guardian')} /></label>
+      <label className="text-sm">{t('phone')}<input className="field mt-1" inputMode="tel" value={f.phone} onChange={set('phone')} /></label>
+      <label className="text-sm md:col-span-2">{t('allergies')}<input className="field mt-1" placeholder="Separate with commas" value={f.allergies} onChange={set('allergies')} /></label>
+      <div className="flex items-end gap-2"><button className="btn-pen">{t('registerPatient')}</button><button type="button" className="btn-line" onClick={onCancel}>{t('cancel')}</button></div>
+    </form>
+  );
+}
+
+export default function Patients() {
+  const { t } = useTranslation();
+  const { state, dispatch, user } = useStore();
+  const nav = useNavigate();
+  const [q, setQ] = useState('');
+  const [adding, setAdding] = useState(false);
+  const inQueue = new Set(state.tickets.filter((x) => x.step !== 'done').map((x) => x.patientId));
+  const last = useMemo(() => { const m = {}; for (const e of state.encounters) if (!m[e.patientId] || e.date > m[e.patientId]) m[e.patientId] = e.date; return m; }, [state.encounters]);
+  const rows = state.patients.filter((p) => !q || norm(p.name).includes(norm(q)) || norm(p.mrn).includes(norm(q)) || norm(p.phone).includes(norm(q)));
+  if (!can(user, 'patient.readNames')) return <NoAccess />;
+
+  return (
+    <div className="pb-24">
+      <PageHead title={t('patients')} sub={`${state.patients.length} registered at this facility`}>
+        {can(user, 'patient.register') && <button className="btn-pen" onClick={() => setAdding(true)}>{t('registerPatient')}</button>}
+      </PageHead>
+      {adding && <Register onCancel={() => setAdding(false)} onDone={(p) => { dispatch({ type: 'register', patient: p }); setAdding(false); }} />}
+      <div className="px-5 md:px-8">
+        <input type="search" className="field max-w-md h-11" placeholder={t('searchPatients')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('searchPatients')} />
+        <table className="mt-4 w-full text-sm bg-paper-sheet border border-rule">
+          <thead className="text-ink-soft text-start">
+            <tr className="border-b border-rule">
+              <th className="text-start font-normal px-4 py-2.5">{t('name')}</th>
+              <th className="text-start font-normal px-4 py-2.5 hidden md:table-cell">{t('mrn')}</th>
+              <th className="text-start font-normal px-4 py-2.5">{t('age')}</th>
+              <th className="text-start font-normal px-4 py-2.5 hidden lg:table-cell">{t('guardian')}</th>
+              <th className="text-start font-normal px-4 py-2.5 hidden md:table-cell">{t('lastVisit')}</th>
+              <th className="px-4 py-2.5"><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.id} className="border-b border-rule last:border-0 hover:bg-pen-wash/40">
+                <td className="px-4 py-3"><Link to={`/patients/${p.id}`} className="font-medium hover:text-pen">{p.name}</Link>
+                  {p.allergies?.length > 0 && <span className="ms-2 text-xs text-triage-emergency">Allergy</span>}</td>
+                <td className="px-4 py-3 num text-ink-soft hidden md:table-cell">{p.mrn}</td>
+                <td className="px-4 py-3 num">{ageLabel(p.dob)} <span className="text-ink-faint">{t(p.sex)}</span></td>
+                <td className="px-4 py-3 text-ink-soft hidden lg:table-cell">{p.guardian}</td>
+                <td className="px-4 py-3 num text-ink-soft hidden md:table-cell">{last[p.id] || '—'}</td>
+                <td className="px-4 py-3 text-end">
+                  {inQueue.has(p.id) ? <span className="text-xs text-ink-faint">In clinic</span>
+                    : can(user, 'queue.checkIn') && <button className="text-pen font-medium" onClick={() => { dispatch({ type: 'checkIn', patientId: p.id, reason: '' }); nav('/'); }}>{t('checkIn')}</button>}
+                </td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan="6" className="px-4 py-8 text-ink-soft">No patient matches “{q}”. Check the spelling, or register them as a new patient.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

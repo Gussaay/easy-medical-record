@@ -1,0 +1,6 @@
+{
+  "appId": "com.easymedicalrecord.app",
+  "appName": "Easy Medical Record",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false }
+}

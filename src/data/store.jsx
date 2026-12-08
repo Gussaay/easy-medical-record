@@ -1,0 +1,77 @@
+// store.jsx
+//
+// The data layer the screens talk to. In the demo it is a reducer kept in
+// localStorage. Phase 2 swaps the body of each action for a Firestore write
+// (with the offline persistent cache, as in the Child Health app), and the
+// screens do not change. Every action also appends to an audit list, the way
+// the audit Cloud Function will.
+
+import React, { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
+import { PATIENTS, ENCOUNTERS, TICKETS, APPOINTMENTS, STAFF, FACILITY } from '../demo/seed.js';
+import { nextStep, effectiveLevel } from '../lib/triage.js';
+
+const KEY = 'emr-demo-v1';
+const fresh = () => ({ patients: PATIENTS, encounters: ENCOUNTERS, tickets: TICKETS, appointments: APPOINTMENTS, audit: [], userId: 'u-doc', lang: 'en' });
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.patients ? s : fresh(); } catch { return fresh(); }
+}
+
+const log = (s, what, target) => [{ at: Date.now(), who: s.userId, what, target }, ...s.audit].slice(0, 500);
+
+function reducer(s, a) {
+  switch (a.type) {
+    case 'reset': return { ...fresh(), userId: s.userId, lang: s.lang };
+    case 'setUser': return { ...s, userId: a.userId };
+    case 'setLang': return { ...s, lang: a.lang };
+    case 'viewPatient': return { ...s, audit: log(s, 'viewed record', a.patientId) };
+    case 'register': {
+      const n = s.patients.length + 300;
+      const p = { ...a.patient, id: `p${Date.now()}`, mrn: `EMR-${String(n).padStart(6, '0')}`, facilityId: FACILITY.id, growth: [], allergies: a.patient.allergies || [], problems: [] };
+      return { ...s, patients: [p, ...s.patients], audit: log(s, 'registered patient', p.id), lastCreated: p.id };
+    }
+    case 'checkIn': {
+      const no = `A-${String(s.tickets.length + 6).padStart(3, '0')}`;
+      const t = { id: `t${Date.now()}`, no, patientId: a.patientId, step: 'triage', arrivedAt: Date.now(), stepSince: Date.now(), triage: null, reason: a.reason || '' };
+      return { ...s, tickets: [...s.tickets, t], audit: log(s, 'checked in', a.patientId) };
+    }
+    case 'triage': {
+      const tickets = s.tickets.map((t) => {
+        if (t.id !== a.ticketId) return t;
+        const withTriage = { ...t, triage: a.triage };
+        return { ...withTriage, step: nextStep('triage', withTriage), stepSince: Date.now() };
+      });
+      return { ...s, tickets, audit: log(s, `triaged ${effectiveLevel({ triage: a.triage })}`, a.ticketId) };
+    }
+    case 'advance': {
+      const user = STAFF.find((u) => u.uid === s.userId);
+      const tickets = s.tickets.map((t) => (t.id === a.ticketId ? { ...t, step: nextStep(t.step, t), stepSince: Date.now(), clinician: t.step === 'waiting' ? user?.name : t.clinician } : t));
+      return { ...s, tickets, audit: log(s, 'moved on', a.ticketId) };
+    }
+    case 'signEncounter': {
+      const user = STAFF.find((u) => u.uid === s.userId);
+      const e = { id: `e${Date.now()}`, patientId: a.patientId, date: new Date().toISOString().slice(0, 10), by: user?.name, signed: true, values: a.values, template: 'pediatrics@1', flags: a.flags };
+      const patients = s.patients.map((p) => (p.id === a.patientId && a.values.weight ? { ...p, growth: [...p.growth, { date: e.date, weight: Number(a.values.weight) }] } : p));
+      const tickets = s.tickets.map((t) => (t.patientId === a.patientId && t.step === 'consult' ? { ...t, step: 'done', stepSince: Date.now() } : t));
+      return { ...s, patients, tickets, encounters: [e, ...s.encounters], audit: log(s, 'signed visit', a.patientId) };
+    }
+    case 'book': {
+      const ap = { id: `a${Date.now()}`, status: 'booked', ...a.appointment };
+      return { ...s, appointments: [...s.appointments, ap], audit: log(s, 'booked appointment', a.appointment.patientId) };
+    }
+    default: return s;
+  }
+}
+
+const Ctx = createContext(null);
+
+export function StoreProvider({ children }) {
+  const [state, dispatch] = useReducer(reducer, undefined, load);
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ } }, [state]);
+  const user = useMemo(() => STAFF.find((u) => u.uid === state.userId) || STAFF[0], [state.userId]);
+  const value = useMemo(() => ({ state, dispatch, user, staff: STAFF, facility: FACILITY }), [state, user]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export const useStore = () => useContext(Ctx);
+export const usePatient = (id) => useStore().state.patients.find((p) => p.id === id);
