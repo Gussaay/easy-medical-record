@@ -26,7 +26,7 @@ function Slip({ ticket, patient, now, onAction, actionLabel }) {
       {ticket.triage?.dangerSigns?.length > 0 && (
         <div className="mt-1.5 text-xs text-triage-emergency">{ticket.triage.dangerSigns.map((d) => label(ped.sections[1].fields[0].options.find((o) => o.value === d)?.label, 'en')).join(', ')}</div>
       )}
-      <div className="mt-2 flex items-center justify-between">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <LevelTag ticket={ticket} />
         {onAction && <button className="text-sm font-medium text-pen hover:text-pen-deep" onClick={() => onAction(ticket)}>{actionLabel}</button>}
       </div>
