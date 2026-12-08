@@ -1,18 +1,22 @@
 /*
-  Design tokens: "ballpoint on chart paper".
-  Colour carries meaning. The triage colours are used for triage only,
-  the growth bands for growth only, ballpoint for actions only.
+  Design tokens. Every colour is a CSS variable (RGB channels) set in
+  index.css for the light and dark themes, so one class works in both.
+  Colour carries meaning: triage colours for urgency only, growth bands for
+  growth only, the primary for actions and the current place.
 */
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 module.exports = {
   content: ['./index.html', './src/**/*.{js,jsx}'],
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        ink: { DEFAULT: '#18233A', soft: '#4A5568', faint: '#7B8798' },
-        paper: { DEFAULT: '#F5F8FA', sheet: '#FFFFFF', grid: '#E6ECF1' },
-        rule: '#D8E0E8',
-        pen: { DEFAULT: '#2B3FB4', deep: '#1F2E8A', wash: '#E8EBF8' },
-        triage: { emergency: '#C8102E', priority: '#D97000', routine: '#2E7D4F' },
+        ink: { DEFAULT: v('ink'), soft: v('ink-soft'), faint: v('ink-faint') },
+        paper: { DEFAULT: v('paper'), sheet: v('sheet'), grid: v('grid'), raised: v('raised') },
+        rule: v('rule'),
+        pen: { DEFAULT: v('pen'), deep: v('pen-deep'), wash: v('pen-wash') },
+        triage: { emergency: v('emergency'), priority: v('priority'), routine: v('routine') },
+        tint: { emergency: v('emergency-tint'), priority: v('priority-tint'), routine: v('routine-tint') },
         band: { boy: '#DCEAF7', girl: '#F7DDE8' },
       },
       fontFamily: {
@@ -21,7 +25,11 @@ module.exports = {
       fontSize: {
         vital: ['2.25rem', { lineHeight: '1', fontWeight: '300' }],
       },
-      borderRadius: { slip: '3px' },
+      borderRadius: { slip: '10px' },
+      boxShadow: {
+        soft: '0 1px 2px rgb(16 24 40 / .04), 0 1px 3px rgb(16 24 40 / .05)',
+        pop: '0 12px 32px -8px rgb(16 24 40 / .18), 0 4px 8px -4px rgb(16 24 40 / .08)',
+      },
     },
   },
   plugins: [],

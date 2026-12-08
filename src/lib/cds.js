@@ -35,3 +35,19 @@ export function runChecks({ template, values, patient, encounters = [], now = Da
   for (const n of notifiableHits(template, values)) out.push({ id: `notify-${n.option}`, level: 'warning', text: `${n.label.en} is a notifiable disease. Signing alerts the surveillance focal person.` });
   return out;
 }
+
+/** The allergy a drug clashes with, or null. Used by the order basket. */
+export function drugAllergyConflict(patient, drugName) {
+  const name = (drugName || '').toLowerCase();
+  for (const allergy of patient.allergies || []) {
+    const key = allergy.toLowerCase();
+    const drugs = ALLERGY_CLASSES[key] || [key];
+    if (drugs.some((d) => name.includes(d))) return allergy;
+  }
+  return null;
+}
+
+/** Same drug ordered twice while the first is still active. */
+export function duplicateOrder(orders, patientId, drugId) {
+  return orders.find((o) => o.patientId === patientId && o.kind === 'drug' && o.drugId === drugId && o.status === 'active') || null;
+}

@@ -7,38 +7,161 @@
 // the audit Cloud Function will.
 
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
-import { PATIENTS, ENCOUNTERS, TICKETS, APPOINTMENTS, STAFF, FACILITY } from '../demo/seed.js';
+import { PATIENTS, ENCOUNTERS, TICKETS, APPOINTMENTS, STAFF, FACILITY, VISITS, VITALS, CONDITIONS_SEED, ORDERS, RESULTS, ADMISSIONS, ENROLLMENTS, NOTES, LISTS, STOCK } from '../demo/seed.js';
+import { takeFromBatches, drugById, testById, resultFlags } from '../lib/orders.js';
 import { nextStep, effectiveLevel } from '../lib/triage.js';
 import { createSession } from '../lib/telemed.js';
 import { makeMrn, mergePatients } from '../lib/identity.js';
 import { toObservations, notifiableHits } from '../lib/templateEngine.js';
 import ped from '../templates/pediatrics.v1.json';
 
-const KEY = 'emr-demo-v2';
-const fresh = () => ({ patients: PATIENTS, encounters: ENCOUNTERS, tickets: TICKETS, appointments: APPOINTMENTS, telemed: [], obs: [], alerts: [], audit: [], userId: 'u-doc', lang: 'en' });
+const KEY = 'emr-demo-v3';
+// Allergy details the OpenMRS allergy widget records: category, severity, reactions.
+const ALLERGY_DETAILS = {
+  p1: [{ allergen: 'Penicillin', category: 'drug', severity: 'severe', reactions: ['Hives', 'Wheeze'], note: 'After amoxicillin at 9 months.' }],
+  p4: [{ allergen: 'Peanut', category: 'food', severity: 'moderate', reactions: ['Rash', 'Swelling'] }],
+  p11: [{ allergen: 'Sulfa', category: 'drug', severity: 'mild', reactions: ['Rash'] }],
+};
+const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd' };
+const fresh = () => ({
+  ...EMPTY,
+  patients: PATIENTS.map((p) => ({ ...p, allergyDetails: ALLERGY_DETAILS[p.id] || [] })),
+  encounters: ENCOUNTERS, tickets: TICKETS, appointments: APPOINTMENTS,
+  visits: VISITS, vitals: VITALS, conditions: CONDITIONS_SEED, orders: ORDERS, results: RESULTS, admissions: ADMISSIONS, enrollments: ENROLLMENTS, notes: NOTES, lists: LISTS, stock: STOCK,
+  audit: [], userId: 'u-doc', lang: 'en',
+});
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.patients ? { telemed: [], obs: [], alerts: [], ...s } : fresh(); } catch { return fresh(); }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.patients ? { ...EMPTY, ...s } : fresh(); } catch { return fresh(); }
 }
+const uid = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const who = (s) => STAFF.find((u) => u.uid === s.userId)?.name;
+const openVisit = (s, patientId) => s.visits.find((v) => v.patientId === patientId && !v.end);
 
 const log = (s, what, target) => [{ at: Date.now(), who: s.userId, what, target }, ...s.audit].slice(0, 500);
 
 function reducer(s, a) {
   switch (a.type) {
-    case 'sync': return { ...a.state, userId: s.userId, lang: s.lang };
-    case 'reset': return { ...fresh(), userId: s.userId, lang: s.lang };
+    case 'sync': return { ...a.state, userId: s.userId, lang: s.lang, theme: s.theme, locationId: s.locationId };
+    case 'reset': return { ...fresh(), userId: s.userId, lang: s.lang, theme: s.theme };
+    case 'proposeTemplate': return { ...s, audit: log(s, `proposed template ${a.id} v${a.version}`, a.id) };
+    case 'setTheme': return { ...s, theme: a.theme };
+    case 'setLocation': return { ...s, locationId: a.locationId };
+
+    // Visits
+    case 'startVisit': {
+      if (openVisit(s, a.patientId)) return s;
+      const v = { id: uid('v'), patientId: a.patientId, type: a.visitType || 'opd', locationId: a.locationId || s.locationId, start: Date.now(), end: null };
+      return { ...s, visits: [v, ...s.visits], audit: log(s, `started ${v.type} visit`, a.patientId) };
+    }
+    case 'endVisit': return { ...s, visits: s.visits.map((v) => (v.id === a.visitId ? { ...v, end: Date.now() } : v)), audit: log(s, 'ended visit', a.patientId) };
+
+    // Chart
+    case 'recordVitals': {
+      const v = { id: uid('vs'), patientId: a.patientId, at: Date.now(), by: who(s), ...a.vitals };
+      const patients = a.vitals.weight ? s.patients.map((p) => (p.id === a.patientId ? { ...p, growth: [...p.growth, { date: new Date().toISOString().slice(0, 10), weight: Number(a.vitals.weight) }] } : p)) : s.patients;
+      return { ...s, patients, vitals: [...s.vitals, v], audit: log(s, 'recorded vitals', a.patientId) };
+    }
+    case 'addCondition': return { ...s, conditions: [{ id: uid('c'), status: 'active', ...a.condition, by: who(s) }, ...s.conditions], audit: log(s, `added condition ${a.condition.code}`, a.condition.patientId) };
+    case 'setCondition': return { ...s, conditions: s.conditions.map((c) => (c.id === a.id ? { ...c, status: a.status, resolved: a.status === 'inactive' ? new Date().toISOString().slice(0, 10) : undefined } : c)), audit: log(s, `marked condition ${a.status}`, a.id) };
+    case 'saveAllergy': {
+      const patients = s.patients.map((p) => {
+        if (p.id !== a.patientId) return p;
+        const details = [...(p.allergyDetails || []).filter((x) => x.allergen !== a.allergy.allergen), a.allergy];
+        const names = [...new Set([...(p.allergies || []).filter((n) => n !== a.allergy.allergen), a.allergy.allergen])];
+        return { ...p, allergyDetails: details, allergies: names };
+      });
+      return { ...s, patients, audit: log(s, `recorded allergy ${a.allergy.allergen}`, a.patientId) };
+    }
+    case 'removeAllergy': {
+      const patients = s.patients.map((p) => (p.id === a.patientId ? { ...p, allergies: (p.allergies || []).filter((n) => n !== a.allergen), allergyDetails: (p.allergyDetails || []).filter((x) => x.allergen !== a.allergen) } : p));
+      return { ...s, patients, audit: log(s, `removed allergy ${a.allergen}`, a.patientId) };
+    }
+    case 'addNote': return { ...s, notes: [{ id: uid('n'), at: Date.now(), by: who(s), ...a.note }, ...s.notes], audit: log(s, `wrote ${a.note.type || 'note'}`, a.note.patientId) };
+    case 'addAttachment': return { ...s, attachments: [{ id: uid('f'), at: Date.now(), by: who(s), ...a.file }, ...s.attachments], audit: log(s, 'added attachment', a.file.patientId) };
+    case 'voidAttachment': return { ...s, attachments: s.attachments.map((f) => (f.id === a.id ? { ...f, voided: true } : f)), audit: log(s, 'removed attachment', a.id) };
+    case 'giveVaccine': {
+      const patients = s.patients.map((p) => (p.id === a.patientId ? { ...p, vaccines: { ...p.vaccines, [a.vaccine]: (p.vaccines?.[a.vaccine] || 0) + 1 } } : p));
+      return { ...s, patients, vaccineLog: [{ id: uid('vx'), patientId: a.patientId, vaccine: a.vaccine, dose: a.dose, date: a.date, lot: a.lot, by: who(s) }, ...s.vaccineLog], audit: log(s, `gave ${a.vaccine} ${a.dose}`, a.patientId) };
+    }
+
+    // Orders: the basket is signed as one act.
+    case 'placeOrders': {
+      const v = openVisit(s, a.patientId);
+      const orders = a.orders.map((o) => ({ ...o, id: uid('o'), patientId: a.patientId, visitId: v?.id, at: Date.now(), by: who(s), status: 'active', fulfillment: 'new' }));
+      return { ...s, orders: [...orders, ...s.orders], audit: log(s, `signed ${orders.length} order${orders.length > 1 ? 's' : ''}`, a.patientId) };
+    }
+    case 'stopOrder': return { ...s, orders: s.orders.map((o) => (o.id === a.id ? { ...o, status: 'discontinued', stoppedAt: Date.now(), stoppedBy: who(s), stopReason: a.reason } : o)), audit: log(s, 'discontinued order', a.id) };
+
+    // Laboratory
+    case 'labPickUp': return { ...s, orders: s.orders.map((o) => (o.id === a.id ? { ...o, fulfillment: 'in_progress', collectedAt: Date.now(), collectedBy: who(s) } : o)), audit: log(s, 'took sample', a.id) };
+    case 'labReject': return { ...s, orders: s.orders.map((o) => (o.id === a.id ? { ...o, fulfillment: 'rejected', status: 'completed', rejectReason: a.reason } : o)), audit: log(s, 'rejected lab order', a.id) };
+    case 'labResult': {
+      const o = s.orders.find((x) => x.id === a.id);
+      const r = { id: uid('r'), orderId: a.id, patientId: o.patientId, testId: o.testId, at: Date.now(), by: who(s), values: a.values };
+      const flagged = resultFlags(testById(o.testId), a.values);
+      const alerts = flagged.some((f) => f.flag === 'critical') ? [{ id: uid('al'), at: Date.now(), patientId: o.patientId, disease: `Critical ${testById(o.testId)?.name} result`, by: who(s), status: 'new', kind: 'lab' }, ...s.alerts] : s.alerts;
+      return { ...s, results: [r, ...s.results], alerts, orders: s.orders.map((x) => (x.id === a.id ? { ...x, fulfillment: 'completed', status: 'completed', fulfilledAt: Date.now() } : x)), audit: log(s, 'entered lab result', o.patientId) };
+    }
+
+    // Pharmacy
+    case 'dispense': {
+      const o = s.orders.find((x) => x.id === a.id);
+      let stock = s.stock;
+      const item = s.stock.find((x) => x.id === o.drugId);
+      if (item) {
+        const batches = takeFromBatches(item.batches, a.quantity);
+        if (!batches) return s;
+        stock = s.stock.map((x) => (x.id === item.id ? { ...x, batches } : x));
+      }
+      const d = { id: uid('d'), orderId: o.id, patientId: o.patientId, drugId: o.drugId, quantity: a.quantity, at: Date.now(), by: who(s), note: a.note };
+      return { ...s, stock, dispenses: [d, ...s.dispenses], orders: s.orders.map((x) => (x.id === a.id ? { ...x, fulfillment: 'dispensed' } : x)), audit: log(s, `dispensed ${a.quantity} ${drugById(o.drugId)?.dispense || ''}`, o.patientId) };
+    }
+    case 'pauseRx': return { ...s, orders: s.orders.map((o) => (o.id === a.id ? { ...o, fulfillment: a.fulfillment, pharmacyNote: a.note } : o)), audit: log(s, `marked prescription ${a.fulfillment}`, a.id) };
+    case 'receiveStock': return { ...s, stock: s.stock.map((x) => (x.id === a.id ? { ...x, batches: [...x.batches, { lot: a.lot, qty: Number(a.qty), expiry: a.expiry }] } : x)), audit: log(s, `received ${a.qty} of ${a.id}`, a.id) };
+    case 'adjustStock': return { ...s, stock: s.stock.map((x) => (x.id === a.id ? { ...x, reorder: Number(a.reorder) } : x)), audit: log(s, 'changed reorder level', a.id) };
+
+    // Wards
+    case 'requestAdmission': return { ...s, admissions: [{ id: uid('ad'), patientId: a.patientId, wardId: a.wardId, bed: null, status: 'requested', requestedAt: Date.now(), reason: a.reason, by: who(s) }, ...s.admissions], audit: log(s, 'requested admission', a.patientId) };
+    case 'admit': {
+      const ad = s.admissions.find((x) => x.id === a.id);
+      let visits = s.visits.map((v) => (v.patientId === ad.patientId && !v.end && v.type !== 'inpatient' ? { ...v, end: Date.now() } : v));
+      visits = [{ id: uid('v'), patientId: ad.patientId, type: 'inpatient', locationId: 'loc-ward', start: Date.now(), end: null }, ...visits];
+      const tickets = s.tickets.map((t) => (t.patientId === ad.patientId && t.step !== 'done' ? { ...t, step: 'done', stepSince: Date.now() } : t));
+      return { ...s, visits, tickets, admissions: s.admissions.map((x) => (x.id === a.id ? { ...x, status: 'admitted', bed: a.bed, wardId: a.wardId || x.wardId, admittedAt: Date.now() } : x)), audit: log(s, `admitted to bed ${a.bed}`, ad.patientId) };
+    }
+    case 'transferBed': return { ...s, admissions: s.admissions.map((x) => (x.id === a.id ? { ...x, bed: a.bed, wardId: a.wardId } : x)), audit: log(s, `moved to bed ${a.bed}`, a.id) };
+    case 'discharge': {
+      const ad = s.admissions.find((x) => x.id === a.id);
+      const visits = s.visits.map((v) => (v.patientId === ad.patientId && !v.end && v.type === 'inpatient' ? { ...v, end: Date.now() } : v));
+      const notes = a.summary ? [{ id: uid('n'), patientId: ad.patientId, type: 'Discharge summary', at: Date.now(), by: who(s), text: a.summary, diagnoses: [] }, ...s.notes] : s.notes;
+      return { ...s, visits, notes, admissions: s.admissions.map((x) => (x.id === a.id ? { ...x, status: 'discharged', dischargedAt: Date.now(), outcome: a.outcome } : x)), audit: log(s, 'discharged', ad.patientId) };
+    }
+    case 'cancelAdmission': return { ...s, admissions: s.admissions.map((x) => (x.id === a.id ? { ...x, status: 'cancelled' } : x)), audit: log(s, 'cancelled admission request', a.id) };
+
+    // Programmes
+    case 'enroll': return { ...s, enrollments: [{ id: uid('en'), ...a.enrollment }, ...s.enrollments], audit: log(s, `enrolled in ${a.enrollment.programId}`, a.enrollment.patientId) };
+    case 'programState': return { ...s, enrollments: s.enrollments.map((e) => (e.id === a.id ? { ...e, state: a.state } : e)), audit: log(s, `programme state ${a.state}`, a.id) };
+    case 'completeProgram': return { ...s, enrollments: s.enrollments.map((e) => (e.id === a.id ? { ...e, completed: new Date().toISOString().slice(0, 10), outcome: a.outcome } : e)), audit: log(s, `programme outcome ${a.outcome}`, a.id) };
+
+    // Patient lists
+    case 'createList': { const l = { id: uid('li'), owner: s.userId, patientIds: [], shared: false, ...a.list }; return { ...s, lists: [l, ...s.lists], lastList: l.id, audit: log(s, `created list ${a.list.name}`, l.id) }; }
+    case 'addToList': return { ...s, lists: s.lists.map((l) => (l.id === a.listId && !l.patientIds.includes(a.patientId) ? { ...l, patientIds: [...l.patientIds, a.patientId] } : l)), audit: log(s, 'added to list', a.patientId) };
+    case 'removeFromList': return { ...s, lists: s.lists.map((l) => (l.id === a.listId ? { ...l, patientIds: l.patientIds.filter((x) => x !== a.patientId) } : l)) };
+    case 'deleteList': return { ...s, lists: s.lists.filter((l) => l.id !== a.listId) };
     case 'setUser': return { ...s, userId: a.userId };
     case 'setLang': return { ...s, lang: a.lang };
     case 'viewPatient': return { ...s, audit: log(s, 'viewed record', a.patientId) };
     case 'register': {
       const n = s.patients.length + 300;
-      const p = { ...a.patient, id: `p${Date.now()}`, mrn: makeMrn(n), facilityId: FACILITY.id, growth: [], allergies: a.patient.allergies || [], problems: [], vaccines: {}, ids: a.patient.ids || [] };
+      const p = { ...a.patient, id: `p${Date.now()}`, mrn: makeMrn(n), facilityId: FACILITY.id, growth: [], allergies: a.patient.allergies || [], allergyDetails: (a.patient.allergies || []).map((n) => ({ allergen: n, category: 'drug', severity: 'unknown', reactions: [] })), problems: [], vaccines: {}, ids: a.patient.ids || [] };
       return { ...s, patients: [p, ...s.patients], audit: log(s, 'registered patient', p.id), lastCreated: p.id };
     }
     case 'checkIn': {
       const no = `A-${String(s.tickets.length + 6).padStart(3, '0')}`;
       const t = { id: `t${Date.now()}`, no, patientId: a.patientId, step: 'triage', arrivedAt: Date.now(), stepSince: Date.now(), triage: null, reason: a.reason || '' };
-      return { ...s, tickets: [...s.tickets, t], audit: log(s, 'checked in', a.patientId) };
+      const visits = openVisit(s, a.patientId) ? s.visits : [{ id: uid('v'), patientId: a.patientId, type: 'opd', locationId: 'loc-opd', start: Date.now(), end: null }, ...s.visits];
+      return { ...s, tickets: [...s.tickets, t], visits, audit: log(s, 'checked in', a.patientId) };
     }
     case 'triage': {
       const tickets = s.tickets.map((t) => {

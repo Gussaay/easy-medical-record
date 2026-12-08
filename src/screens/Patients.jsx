@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../data/store.jsx';
 import { ageLabel } from '../lib/growth.js';
 import { can } from '../lib/access.js';
-import { PageHead, NoAccess } from '../components/ui.jsx';
+import { PageHead, NoAccess, Avatar, Icon } from '../components/ui.jsx';
 import { findDuplicates, checkMrn } from '../lib/identity.js';
 
 const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, '');
@@ -47,7 +47,8 @@ export default function Patients() {
   const { state, dispatch, user } = useStore();
   const nav = useNavigate();
   const [q, setQ] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [params] = useSearchParams();
+  const [adding, setAdding] = useState(params.get('new') === '1');
   const inQueue = new Set(state.tickets.filter((x) => x.step !== 'done').map((x) => x.patientId));
   const last = useMemo(() => { const m = {}; for (const e of state.encounters) if (!m[e.patientId] || e.date > m[e.patientId]) m[e.patientId] = e.date; return m; }, [state.encounters]);
   const live = state.patients.filter((p) => !p.mergedInto);
@@ -62,11 +63,12 @@ export default function Patients() {
       </PageHead>
       {adding && <Register patients={live} onCancel={() => setAdding(false)} onDone={(p) => { dispatch({ type: 'register', patient: p }); setAdding(false); }} />}
       <div className="px-5 md:px-8">
-        <input type="search" className="field max-w-md h-11" placeholder={t('searchPatients')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('searchPatients')} />
+        <div className="relative max-w-md"><span className="absolute start-3 top-1/2 -translate-y-1/2 text-ink-faint"><Icon name="search" className="h-4 w-4" /></span>
+        <input type="search" className="field h-11 ps-9" placeholder={t('searchPatients')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('searchPatients')} /></div>
         {mrnState === 'bad-check' && <p className="text-sm text-triage-priority mt-1">That record number has a typing error: its last digit does not match. Check the card again.</p>}
-        <table className="mt-4 w-full text-sm bg-paper-sheet border border-rule">
+        <div className="card mt-4 overflow-x-auto"><table className="tbl">
           <thead className="text-ink-soft text-start">
-            <tr className="border-b border-rule">
+            <tr>
               <th className="text-start font-normal px-4 py-2.5">{t('name')}</th>
               <th className="text-start font-normal px-4 py-2.5 hidden md:table-cell">{t('mrn')}</th>
               <th className="text-start font-normal px-4 py-2.5">{t('age')}</th>
@@ -77,22 +79,22 @@ export default function Patients() {
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id} className="border-b border-rule last:border-0 hover:bg-pen-wash/40">
-                <td className="px-4 py-3"><Link to={`/patients/${p.id}`} className="font-medium hover:text-pen">{p.name}</Link>
-                  {p.allergies?.length > 0 && <span className="ms-2 text-xs text-triage-emergency">Allergy</span>}</td>
+              <tr key={p.id} >
+                <td className="px-4 py-3"><Link to={`/patients/${p.id}`} className="flex items-center gap-3"><Avatar name={p.name} size={34} /><span><span className="font-medium hover:text-pen">{p.name}</span>
+                  {p.allergies?.length > 0 && <span className="ms-2 badge-red">Allergy</span>}<span className="block text-xs text-ink-faint md:hidden num">{p.mrn}</span></span></Link></td>
                 <td className="px-4 py-3 num text-ink-soft hidden md:table-cell">{p.mrn}</td>
                 <td className="px-4 py-3 num">{ageLabel(p.dob)} <span className="text-ink-faint">{t(p.sex)}</span></td>
                 <td className="px-4 py-3 text-ink-soft hidden lg:table-cell">{p.guardian}</td>
                 <td className="px-4 py-3 num text-ink-soft hidden md:table-cell">{last[p.id] || '—'}</td>
                 <td className="px-4 py-3 text-end">
-                  {inQueue.has(p.id) ? <span className="text-xs text-ink-faint">In clinic</span>
-                    : can(user, 'queue.checkIn') && <button className="text-pen font-medium" onClick={() => { dispatch({ type: 'checkIn', patientId: p.id, reason: '' }); nav('/'); }}>{t('checkIn')}</button>}
+                  {inQueue.has(p.id) ? <span className="badge-pen">In clinic</span>
+                    : can(user, 'queue.checkIn') && <button className="text-pen font-medium" onClick={() => { dispatch({ type: 'checkIn', patientId: p.id, reason: '' }); nav('/flow'); }}>{t('checkIn')}</button>}
                 </td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan="6" className="px-4 py-8 text-ink-soft">No patient matches “{q}”. Check the spelling, or register them as a new patient.</td></tr>}
           </tbody>
-        </table>
+        </table></div>
       </div>
     </div>
   );

@@ -71,7 +71,7 @@ export default function JoinVisit({ token: tokenProp, embedded = false }) {
       <p className="text-ink-soft">{W.with} {session.clinician}</p>
       <h1 className="text-2xl mt-1">{patient?.name}</h1>
       <h2 className="font-medium mt-8">{W.consentHead}</h2>
-      <label className="mt-3 flex gap-3 items-start bg-paper-sheet border border-rule rounded-slip p-4 cursor-pointer">
+      <label className="mt-3 flex gap-3 items-start card p-4 cursor-pointer">
         <input required type="checkbox" className="mt-1 h-5 w-5 accent-[#2B3FB4]" />
         <span className="text-[15px] leading-relaxed">{W.consent}</span>
       </label>
@@ -98,7 +98,7 @@ export default function JoinVisit({ token: tokenProp, embedded = false }) {
       <section className="mt-8">
         <h2 className="font-medium text-lg">{W.questions}</h2>
         <p className="text-sm text-ink-soft">{W.questionsNote}</p>
-        <div className="mt-3 bg-paper-sheet border border-rule rounded-slip px-4 ruled">
+        <div className="mt-3 card px-4 ruled">
           {INTAKE.filter((q) => intakeVisible(q, answers)).map((q) => (
             <div key={q.id} className="py-4">
               <div className="text-[15px] mb-2">{q[lang]}</div>

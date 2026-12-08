@@ -3,28 +3,65 @@
 @tailwind utilities;
 
 @layer base {
-  html { font-family: theme('fontFamily.sans'); color: theme('colors.ink.DEFAULT'); background: theme('colors.paper.DEFAULT'); font-size: 15px; }
+  :root {
+    --paper: 244 246 250; --sheet: 255 255 255; --raised: 250 251 253; --grid: 236 240 245; --rule: 226 231 239;
+    --ink: 16 24 40; --ink-soft: 75 85 103; --ink-faint: 134 144 162;
+    --pen: 52 74 214; --pen-deep: 37 54 176; --pen-wash: 236 239 253;
+    --emergency: 200 16 46; --priority: 204 102 0; --routine: 36 122 74;
+    --emergency-tint: 253 236 239; --priority-tint: 255 243 228; --routine-tint: 232 245 237;
+    color-scheme: light;
+  }
+  .dark {
+    --paper: 10 15 26; --sheet: 17 24 38; --raised: 22 30 47; --grid: 24 33 52; --rule: 36 47 70;
+    --ink: 232 236 244; --ink-soft: 167 177 196; --ink-faint: 112 123 145;
+    --pen: 132 150 255; --pen-deep: 168 182 255; --pen-wash: 30 38 74;
+    --emergency: 255 99 120; --priority: 255 170 77; --routine: 86 204 138;
+    --emergency-tint: 66 20 30; --priority-tint: 60 40 14; --routine-tint: 16 52 34;
+    color-scheme: dark;
+  }
+  html { font-family: theme('fontFamily.sans'); color: rgb(var(--ink)); background: rgb(var(--paper)); font-size: 15px; }
   body { margin: 0; -webkit-font-smoothing: antialiased; }
-  :focus-visible { outline: 2px solid theme('colors.pen.DEFAULT'); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid rgb(var(--pen)); outline-offset: 2px; }
   .num { font-variant-numeric: tabular-nums; }
+  ::selection { background: rgb(var(--pen) / .18); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 }
 
 @layer components {
-  /* Faint chart-paper grid behind record pages. */
-  .chart-paper {
-    background-color: theme('colors.paper.DEFAULT');
-    background-image:
-      linear-gradient(theme('colors.paper.grid') 1px, transparent 1px),
-      linear-gradient(90deg, theme('colors.paper.grid') 1px, transparent 1px);
-    background-size: 8px 8px;
-  }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-slip px-4 h-10 text-sm font-medium transition-colors; }
-  .btn-pen { @apply btn bg-pen text-white hover:bg-pen-deep; }
-  .btn-line { @apply btn border border-rule bg-paper-sheet text-ink hover:border-ink-faint; }
-  .field { @apply w-full h-10 rounded-slip border border-rule bg-paper-sheet px-3 text-ink placeholder:text-ink-faint focus:border-pen focus:outline-none; }
+  /* Kept for older screens: now a plain page background. */
+  .chart-paper { background: transparent; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 h-10 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-pen { @apply btn bg-pen text-white hover:bg-pen-deep shadow-sm; }
+  .dark .btn-pen { @apply text-paper; }
+  .btn-line { @apply btn border border-rule bg-paper-sheet text-ink hover:bg-paper-raised hover:border-ink-faint/50; }
+  .btn-ghost { @apply btn text-ink-soft hover:bg-paper-grid hover:text-ink; }
+  .btn-sm { @apply h-8 px-3 text-[13px]; }
+  .field { @apply w-full h-10 rounded-lg border border-rule bg-paper-sheet px-3 text-ink placeholder:text-ink-faint focus:border-pen focus:ring-2 focus:ring-pen/15 focus:outline-none transition-shadow; }
   .ruled > * + * { @apply border-t border-rule; }
+  .card { @apply bg-paper-sheet border border-rule rounded-xl shadow-soft; }
+  table.card { border-collapse: separate; border-spacing: 0; overflow: hidden; }
+  .card-head { @apply flex items-center justify-between gap-3 px-5 py-3.5 border-b border-rule; }
+  .card-title { @apply font-medium text-[15px]; }
+  .eyebrow { @apply text-[11px] font-medium uppercase tracking-[.08em] text-ink-faint; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap; }
+  .badge-gray { @apply badge bg-paper-grid text-ink-soft; }
+  .badge-pen { @apply badge bg-pen-wash text-pen; }
+  .badge-red { @apply badge bg-tint-emergency text-triage-emergency; }
+  .badge-amber { @apply badge bg-tint-priority text-triage-priority; }
+  .badge-green { @apply badge bg-tint-routine text-triage-routine; }
+  .tbl { @apply w-full text-sm; }
+  .tbl th { @apply text-start font-medium text-ink-faint text-[12px] uppercase tracking-wide px-4 py-2.5 bg-paper-raised border-b border-rule; }
+  .tbl td { @apply px-4 py-3 border-b border-rule align-top; }
+  .tbl tr:last-child td { @apply border-b-0; }
+  .tbl tbody tr:hover td { @apply bg-paper-raised; }
+  .link { @apply text-pen font-medium hover:text-pen-deep; }
 }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes slidein { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rise { animation: rise .22s ease-out both; }
+.slidein { animation: slidein .2s ease-out both; }
+[dir='rtl'] .slidein { animation-name: rise; }
 
 @media print {
   body * { visibility: hidden; }

@@ -46,7 +46,11 @@ phase 2 switches the data layer to Firestore.
 | `src/lib/triage.js` | Queue order and step changes; danger signs skip the queue |
 | `src/lib/growth.js` | WHO LMS z-scores. **Demo reference values only**, see below |
 | `src/data/store.jsx` | The data layer the screens use; Firestore replaces its body in phase 2 |
-| `src/screens/` | Today board, Patients, Patient record and visit, Appointments, Dashboards, Settings |
+| `src/screens/` | Home, Clinic flow, Patients, Appointments, Telemedicine, Wards, Laboratory, Dispensing, Stock, Patient lists, Reports, Dashboards, Administration |
+| `src/screens/chart/` | The patient chart pages: summary, vitals, conditions, allergies, medications and order basket, results, visits, immunizations, programmes, notes, attachments |
+| `src/demo/catalog.js` | Formulary, lab tests with reference ranges, conditions, programmes, wards, locations. **Demo content** |
+| `src/lib/orders.js` | Dose suggestion, order lines, result flags, stock first-expiry-first-out |
+| `src/lib/cohort.js` | The cohort builder |
 | `firestore.rules` | Phase 2 draft rules: no public paths, signed visits never change |
 
 ## Before any clinical use
@@ -56,5 +60,8 @@ phase 2 switches the data layer to Firestore.
   WHO's published values.
 - Normal ranges and flag thresholds in the pediatric template need sign-off
   by the clinical lead against the national IMNCI chart booklet.
+- Drug doses (`mgPerKg`), lab reference ranges and critical limits in
+  `src/demo/catalog.js` are examples. Replace them with the national formulary
+  and the lab's own validated ranges.
 - Patient data goes in its own Firebase project, never the Child Health or
   Easy Pedia projects.

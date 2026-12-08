@@ -32,7 +32,7 @@ export default function Telemedicine() {
         </form>
       ) : <p className="mx-5 md:mx-8 mb-6 text-sm text-ink-soft">Only clinicians make telemedicine links. You can see today&rsquo;s list.</p>}
       <div className="px-5 md:px-8">
-        <table className="w-full text-sm bg-paper-sheet border border-rule">
+        <table className="w-full text-sm card">
           <thead><tr className="border-b border-rule text-ink-soft"><th className="text-start font-normal px-4 py-2.5">Patient</th><th className="text-start font-normal px-4 py-2.5 hidden md:table-cell">Clinician</th><th className="text-start font-normal px-4 py-2.5 hidden md:table-cell">Made</th><th className="text-start font-normal px-4 py-2.5">Status</th><th className="px-4 py-2.5"><span className="sr-only">Open</span></th></tr></thead>
           <tbody>
             {state.telemed.map((t) => {

@@ -25,10 +25,10 @@ function Field({ f, value, onChange, ctx, lang, computed }) {
         <span className="text-sm text-ink-soft">{L}{f.required && <span className="text-triage-emergency"> *</span>}</span>
         <span className="mt-1 flex items-baseline gap-2">
           <input type="number" inputMode="decimal" step={f.step || 1} value={value ?? ''} onChange={(e) => onChange(e.target.value)}
-            dir="ltr" className="num min-w-0 w-24 md:w-32 bg-transparent text-vital border-0 border-b-2 focus:outline-none px-0" style={{ borderColor: color || '#D8E0E8' }} aria-invalid={Boolean(st)} />
+            dir="ltr" className="num min-w-0 w-24 md:w-32 bg-transparent text-vital border-0 border-b-2 focus:outline-none px-0" style={{ borderColor: color || 'rgb(var(--rule))' }} aria-invalid={Boolean(st)} />
           <span className="text-ink-soft">{f.unit}</span>
         </span>
-        {range && <span className="block text-xs mt-1" style={{ color: color || '#7B8798' }}>{st ? `${st === 'low' ? 'Below' : 'Above'} the usual ${range[0]} to ${range[1]} for this age` : `Usual ${range[0]} to ${range[1]}`}</span>}
+        {range && <span className="block text-xs mt-1" style={{ color: color || 'rgb(var(--ink-faint))' }}>{st ? `${st === 'low' ? 'Below' : 'Above'} the usual ${range[0]} to ${range[1]} for this age` : `Usual ${range[0]} to ${range[1]}`}</span>}
       </label>
     );
   }
@@ -94,12 +94,12 @@ export default function VisitForm({ template, patient, ctx, initial, onSign, can
       </nav>
       <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!missing.length && !blocking.length) onSign(all, flags.map((f) => f.id)); }}>
         {flags.length > 0 && (
-          <div role="status" className="mb-4 border-s-4 bg-paper-sheet border border-rule px-4 py-3" style={{ borderInlineStartColor: LEVEL_COLOR[flags[0].level] }}>
+          <div role="status" className="mb-4 border-s-4 card px-4 py-3" style={{ borderInlineStartColor: LEVEL_COLOR[flags[0].level] }}>
             {flags.map((f) => <p key={f.id} className="text-sm" style={{ color: LEVEL_COLOR[f.level] }}><span className="font-medium">{t(f.level)}:</span> {label(f.label, lang)}</p>)}
           </div>
         )}
         {sections.map((s) => (
-          <section key={s.id} id={`sec-${s.id}`} className="bg-paper-sheet border border-rule px-5 pt-4 pb-2 mb-4 scroll-mt-40">
+          <section key={s.id} id={`sec-${s.id}`} className="card px-5 pt-4 pb-2 mb-4 scroll-mt-40">
             <h3 className="font-medium text-[17px]">{label(s.title, lang)}</h3>
             <div className={s.id === 'vitals' ? 'grid grid-cols-2 md:grid-cols-3 gap-x-6' : 'ruled'}>
               {s.fields.map((f) => <div key={f.id} className={highlight[f.id] ? 'bg-pen-wash/60 -mx-2 px-2 rounded-slip transition-colors' : ''}><Field f={f} value={values[f.id]} onChange={(v) => setValues((x) => ({ ...x, [f.id]: v }))} ctx={ctx} lang={lang} computed={computed} /></div>)}
@@ -107,7 +107,7 @@ export default function VisitForm({ template, patient, ctx, initial, onSign, can
           </section>
         ))}
         {checks.length > 0 && (
-          <section aria-label="Before you sign" className="mb-4 bg-paper-sheet border border-rule px-5 py-4">
+          <section aria-label="Before you sign" className="mb-4 card px-5 py-4">
             <h3 className="font-medium">Before you sign</h3>
             <ul className="mt-2 space-y-2">
               {checks.map((c) => (

@@ -97,6 +97,81 @@ service cloud.firestore {
       allow write: if false; // Cloud Function: records consent and writes the audit entry
     }
 
+    // --- Chart, orders, lab, pharmacy, wards (OpenMRS-style modules) ---
+    // Each document carries facilityId. Clinical data is never deleted:
+    // orders are discontinued, conditions made inactive, admissions discharged.
+    function clinicalReader(f) { return atFacility(f) && anyRole(['nurse', 'clinician', 'clinic_lead', 'facility_admin']); }
+
+    match /visits/{id} {
+      allow read: if atFacility(resource.data.facilityId);
+      allow create, update: if atFacility(request.resource.data.facilityId) && anyRole(['receptionist', 'nurse', 'clinician', 'clinic_lead']);
+      allow delete: if false;
+    }
+    match /vitals/{id} {
+      allow read: if clinicalReader(resource.data.facilityId);
+      allow create: if atFacility(request.resource.data.facilityId) && anyRole(['nurse', 'clinician']) && request.resource.data.by == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /conditions/{id} {
+      allow read: if clinicalReader(resource.data.facilityId);
+      allow create, update: if atFacility(request.resource.data.facilityId) && anyRole(['clinician', 'clinic_lead']);
+      allow delete: if false;
+    }
+    match /notes/{id} {
+      allow read: if clinicalReader(resource.data.facilityId);
+      allow create: if atFacility(request.resource.data.facilityId) && anyRole(['nurse', 'clinician', 'clinic_lead']) && request.resource.data.by == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /attachments/{id} {
+      allow read: if clinicalReader(resource.data.facilityId);
+      allow create: if atFacility(request.resource.data.facilityId) && anyRole(['nurse', 'clinician', 'clinic_lead']);
+      allow update: if atFacility(resource.data.facilityId) && anyRole(['clinician', 'clinic_lead']) && request.resource.data.voided == true;
+      allow delete: if false;
+    }
+    match /orders/{id} {
+      allow read: if clinicalReader(resource.data.facilityId) || (atFacility(resource.data.facilityId) && anyRole(['lab_tech', 'pharmacist']));
+      allow create: if atFacility(request.resource.data.facilityId) && anyRole(['clinician', 'clinic_lead']) && request.resource.data.by == request.auth.uid;
+      // Clinicians discontinue; the lab and pharmacy move only the fulfillment field.
+      allow update: if atFacility(resource.data.facilityId) && (
+        (anyRole(['clinician', 'clinic_lead']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'stoppedAt', 'stoppedBy', 'stopReason']))
+        || (anyRole(['lab_tech', 'pharmacist']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fulfillment', 'fulfilledAt', 'fulfilledBy', 'rejectReason', 'status'])));
+      allow delete: if false;
+    }
+    match /results/{id} {
+      allow read: if clinicalReader(resource.data.facilityId) || (atFacility(resource.data.facilityId) && anyRole(['lab_tech', 'pharmacist']));
+      allow create: if atFacility(request.resource.data.facilityId) && hasRole('lab_tech') && request.resource.data.by == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /dispenses/{id} {
+      allow read: if atFacility(resource.data.facilityId) && anyRole(['pharmacist', 'clinician', 'clinic_lead', 'nurse']);
+      allow create: if atFacility(request.resource.data.facilityId) && hasRole('pharmacist');
+      allow update, delete: if false;
+    }
+    match /stock/{facility}/items/{id} {
+      allow read: if atFacility(facility) && anyRole(['pharmacist', 'facility_admin', 'clinic_lead']);
+      allow write: if atFacility(facility) && anyRole(['pharmacist', 'facility_admin']);
+    }
+    match /admissions/{id} {
+      allow read: if atFacility(resource.data.facilityId);
+      allow create: if atFacility(request.resource.data.facilityId) && anyRole(['clinician', 'clinic_lead']);
+      allow update: if atFacility(resource.data.facilityId) && anyRole(['nurse', 'clinician', 'clinic_lead']);
+      allow delete: if false;
+    }
+    match /enrollments/{id} {
+      allow read: if clinicalReader(resource.data.facilityId);
+      allow create, update: if atFacility(request.resource.data.facilityId) && anyRole(['clinician', 'clinic_lead']);
+      allow delete: if false;
+    }
+    match /patientLists/{id} {
+      allow read: if signedIn() && (resource.data.owner == request.auth.uid || (resource.data.shared == true && atFacility(resource.data.facilityId)));
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+    match /config/{facility}/{rest=**} {
+      allow read: if atFacility(facility);
+      allow write: if atFacility(facility) && hasRole('facility_admin');
+    }
+
     match /audit/{id} {
       allow read: if hasRole('clinic_lead') || hasRole('facility_admin');
       allow write: if false;

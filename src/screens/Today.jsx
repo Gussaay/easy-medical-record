@@ -16,7 +16,7 @@ function Slip({ ticket, patient, now, onAction, actionLabel }) {
   const wait = minutesWaiting(ticket, now);
   const long = ticket.step !== 'done' && wait >= 30;
   return (
-    <li className="slip relative bg-paper-sheet border border-rule rounded-slip ps-4 pe-3 py-3" style={{ boxShadow: `inset 4px 0 0 ${level ? LEVEL_COLOR[level] : '#D8E0E8'}` }}>
+    <li className="slip relative card ps-4 pe-3 py-3" style={{ boxShadow: `inset 4px 0 0 ${level ? LEVEL_COLOR[level] : 'rgb(var(--rule))'}` }}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="num text-xs text-ink-faint">{ticket.no}</span>
         {ticket.step !== 'done' && <span className={`num text-xs ${long ? 'text-triage-priority font-medium' : 'text-ink-faint'}`}>{wait} min</span>}
@@ -125,7 +125,7 @@ export default function Today() {
           const [actionLabel, onAction] = action(step);
           return (
             <section key={step} aria-labelledby={`col-${step}`} className={step === 'done' ? 'opacity-80' : ''}>
-              <h2 id={`col-${step}`} className="flex items-baseline justify-between border-b-2 border-ink pb-1.5 mb-3">
+              <h2 id={`col-${step}`} className="flex items-baseline justify-between border-b border-rule pb-2 mb-3">
                 <span className="font-medium">{t(step)}</span><span className="num text-ink-faint text-sm">{tickets.length}</span>
               </h2>
               <ul className="space-y-2">

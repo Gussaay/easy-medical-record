@@ -83,7 +83,7 @@ export default function Dashboards() {
     <div className="pb-24">
       <PageHead title={t('dashboards')} sub="Pediatrics OPD · last 14 days · counts only, no names" />
       <div className="px-5 md:px-8 grid gap-6 lg:grid-cols-[1fr_360px]">
-        <section className="bg-paper-sheet border border-rule p-5">
+        <section className="card p-5">
           <div className="flex flex-wrap items-baseline gap-x-10 gap-y-2">
             <h2 className="font-medium w-full">Visits per day</h2>
             <p><span className="num text-vital">{total}</span> <span className="text-ink-soft">visits</span></p>
@@ -93,7 +93,7 @@ export default function Dashboards() {
           <div className="mt-4"><Bars data={h} /></div>
           <p className="text-xs text-ink-faint mt-1"><span className="inline-block h-2 w-2 me-1" style={{ background: '#C8102E' }} />Emergency share of each day. The clinic is closed on Fridays.</p>
         </section>
-        <section className="bg-paper-sheet border border-rule p-5">
+        <section className="card p-5">
           <h2 className="font-medium">Where the wait is</h2>
           <ul className="mt-4 space-y-4">
             {stepWait.map(([l, m]) => (
@@ -105,7 +105,7 @@ export default function Dashboards() {
           </ul>
           <p className="text-sm text-ink-soft mt-4">Most of the wait is between triage and the clinician. A second clinician from 9 to 11 would cut it most.</p>
         </section>
-        <section className="bg-paper-sheet border border-rule lg:col-span-2">
+        <section className="card lg:col-span-2">
           <h2 className="font-medium px-5 pt-5">Pediatric indicators</h2>
           <p className="text-sm text-ink-soft px-5">Each row comes from an indicator in the pediatric template, so a new specialty brings its own rows.</p>
           <table className="w-full text-sm mt-3">
@@ -120,7 +120,7 @@ export default function Dashboards() {
             </tbody>
           </table>
         </section>
-        <section className="bg-paper-sheet border border-rule">
+        <section className="card">
           <h2 className="font-medium px-5 pt-5">Notifiable disease alerts</h2>
           <p className="text-sm text-ink-soft px-5">Raised when a signed visit is classified as measles, suspected cholera or acute flaccid paralysis.</p>
           <table className="w-full text-sm mt-3">
@@ -141,7 +141,7 @@ export default function Dashboards() {
           const now = new Date(), period = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
           const r = dhis2Report(state, period), json = JSON.stringify(r.dataValueSet, null, 2);
           return (
-            <section className="bg-paper-sheet border border-rule p-5">
+            <section className="card p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-medium">Monthly report for DHIS2</h2>
                 <Copy text={json} />

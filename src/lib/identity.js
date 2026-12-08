@@ -83,6 +83,7 @@ export function mergePatients(data, keepId, dropId, by, now = Date.now()) {
   const merged = {
     ...keep,
     allergies: uniq([...(keep.allergies || []), ...(drop.allergies || [])]),
+    allergyDetails: [...(keep.allergyDetails || []), ...(drop.allergyDetails || []).filter((d) => !(keep.allergyDetails || []).some((k) => k.allergen === d.allergen))],
     problems: uniq([...(keep.problems || []), ...(drop.problems || [])]),
     growth: [...(keep.growth || []), ...(drop.growth || [])].sort((a, b) => (a.date < b.date ? -1 : 1)),
     vaccines: Object.fromEntries(uniq([...Object.keys(keep.vaccines || {}), ...Object.keys(drop.vaccines || {})]).map((k) => [k, Math.max(keep.vaccines?.[k] || 0, drop.vaccines?.[k] || 0)])),
@@ -91,5 +92,7 @@ export function mergePatients(data, keepId, dropId, by, now = Date.now()) {
   return {
     patients: data.patients.map((p) => (p.id === keepId ? merged : p.id === dropId ? { ...p, mergedInto: keepId, mergedAt: now, mergedBy: by } : p)),
     encounters: move(data.encounters), tickets: move(data.tickets), appointments: move(data.appointments), telemed: move(data.telemed), obs: move(data.obs),
+    ...Object.fromEntries(['visits', 'vitals', 'conditions', 'orders', 'results', 'dispenses', 'admissions', 'enrollments', 'notes', 'attachments', 'vaccineLog'].filter((k) => data[k]).map((k) => [k, move(data[k])])),
+    ...(data.lists ? { lists: data.lists.map((l) => ({ ...l, patientIds: [...new Set(l.patientIds.map((x) => (x === dropId ? keepId : x)))] })) } : {}),
   };
 }

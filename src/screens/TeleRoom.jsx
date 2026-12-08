@@ -120,7 +120,7 @@ export default function TeleRoom() {
         </main>
 
         <aside className="xl:sticky xl:top-24 self-start space-y-5 min-w-0">
-          <section aria-labelledby="live" className="bg-paper-sheet border border-rule rounded-slip">
+          <section aria-labelledby="live" className="card">
             <div className="flex items-baseline justify-between px-4 pt-3">
               <h2 id="live" className="font-medium">From the parent, live</h2>
               {Object.keys(pending).length > 1 && <button className="text-sm text-pen font-medium" onClick={() => accept(Object.keys(pending))}>Add all to visit</button>}
@@ -146,7 +146,7 @@ export default function TeleRoom() {
               ]} />
           </section>
 
-          <section className="bg-paper-sheet border border-rule rounded-slip p-4">
+          <section className="card p-4">
             <div className="flex items-baseline justify-between">
               <h2 className="font-medium">Live captions</h2>
               {captions.supported && <button className="text-sm text-pen font-medium" onClick={captions.on ? captions.stop : captions.start}>{captions.on ? 'Stop' : 'Start'}</button>}

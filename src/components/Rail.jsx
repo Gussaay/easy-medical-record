@@ -1,66 +1,228 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../data/store.jsx';
+import { can } from '../lib/access.js';
+import { LOCATIONS } from '../demo/catalog.js';
+import { ageLabel } from '../lib/growth.js';
+import { Icon, Avatar } from './ui.jsx';
 
-const NAV = [
-  { to: '/', key: 'today', icon: 'M4 6h16M4 12h10M4 18h6' },
-  { to: '/patients', key: 'patients', icon: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5 8c0-3 2.2-5 5-5s5 2 5 5M16 11a2.5 2.5 0 1 0 0-5M16 14c2.5 0 4.5 1.8 4.5 4.5' },
-  { to: '/appointments', key: 'appointments', icon: 'M5 6h14v13H5zM5 10h14M9 3v5M15 3v5' },
-  { to: '/telemedicine', key: 'telemedicine', icon: 'M3 7h12v10H3zM15 10l6-3v10l-6-3' },
-  { to: '/dashboards', key: 'dashboards', icon: 'M5 19V11M10 19V5M15 19v-6M20 19V9' },
-  { to: '/settings', key: 'settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1' },
+// Navigation in four groups, the way OpenMRS 3 splits its apps. Each item
+// shows only to roles that can use it.
+export const NAV = [
+  ['clinical', [
+    { to: '/', key: 'home', icon: 'home' },
+    { to: '/flow', key: 'today', icon: 'flow', need: 'patient.readNames' },
+    { to: '/patients', key: 'patients', icon: 'patients', need: 'patient.readNames' },
+    { to: '/appointments', key: 'appointments', icon: 'calendar', need: 'patient.readNames' },
+    { to: '/telemedicine', key: 'telemedicine', icon: 'video', need: 'note.write' },
+  ]],
+  ['hospital', [
+    { to: '/wards', key: 'wards', icon: 'bed', need: ['ward.manage', 'ward.admit'] },
+    { to: '/lab', key: 'lab', icon: 'flask', need: ['lab.work', 'lab.read'] },
+    { to: '/pharmacy', key: 'pharmacy', icon: 'pill', need: 'pharmacy.dispense' },
+    { to: '/stock', key: 'stock', icon: 'box', need: 'stock.manage' },
+  ]],
+  ['insight', [
+    { to: '/lists', key: 'lists', icon: 'list', need: 'list.manage' },
+    { to: '/reports', key: 'reports', icon: 'report', need: 'reports.run' },
+    { to: '/dashboards', key: 'dashboards', icon: 'chart' },
+  ]],
+  ['admin', [
+    { to: '/settings', key: 'settings', icon: 'settings' },
+  ]],
 ];
 
-const Icon = ({ d }) => (
-  <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-);
+const allowed = (user, need) => !need || (Array.isArray(need) ? need.some((n) => can(user, n)) : can(user, need));
 
-/** The mark: a growth curve crossing the chart-paper grid. */
-export const Mark = ({ className = 'h-7 w-7' }) => (
+/** The mark: a rising curve on a soft square. */
+export const Mark = ({ className = 'h-8 w-8' }) => (
   <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-    <rect x="1" y="1" width="30" height="30" rx="4" fill="none" stroke="currentColor" strokeOpacity=".35" />
-    <path d="M1 11h30M1 21h30M11 1v30M21 1v30" stroke="currentColor" strokeOpacity=".15" />
-    <path d="M4 26C10 24 13 16 18 12s7-5 10-6" fill="none" stroke="#9FB0FF" strokeWidth="2.4" strokeLinecap="round" />
+    <rect width="32" height="32" rx="9" fill="#344AD6" />
+    <path d="M8 22c3-.6 4.6-4.5 7-7.2S19.6 10.4 24 9.6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+    <circle cx="24" cy="9.6" r="2.2" fill="#9FE3D4" />
   </svg>
 );
 
-export default function Rail() {
-  const { t, i18n } = useTranslation();
-  const { state, dispatch, user, staff } = useStore();
-  const lang = i18n.language;
+function SideNav({ onNavigate }) {
+  const { t } = useTranslation();
+  const { user, state } = useStore();
+  const pendingLab = state.orders.filter((o) => o.kind === 'lab' && o.fulfillment === 'new').length;
+  const pendingRx = state.orders.filter((o) => o.kind === 'drug' && o.status === 'active' && o.fulfillment === 'new').length;
+  const requests = state.admissions.filter((a) => a.status === 'requested').length;
+  const counts = { '/lab': pendingLab, '/pharmacy': pendingRx, '/wards': requests, '/flow': state.tickets.filter((x) => x.step !== 'done').length };
+  return (
+    <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
+      {NAV.map(([group, items]) => {
+        const vis = items.filter((n) => allowed(user, n.need));
+        if (!vis.length) return null;
+        return (
+          <div key={group} className="mt-5 first:mt-2">
+            <div className="eyebrow px-3 mb-1.5">{t(`nav_${group}`)}</div>
+            {vis.map((n) => (
+              <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={onNavigate}
+                className={({ isActive }) => `group flex items-center gap-3 rounded-lg px-3 h-9 text-[14px] ${isActive ? 'bg-pen-wash text-pen font-medium' : 'text-ink-soft hover:bg-paper-grid hover:text-ink'}`}>
+                <Icon name={n.icon} className="h-[18px] w-[18px]" />
+                <span className="flex-1 truncate">{t(n.key)}</span>
+                {counts[n.to] > 0 && <span className="num text-[11px] rounded-full bg-paper-grid group-[.active]:bg-pen/10 px-1.5 min-w-[20px] text-center text-ink-soft">{counts[n.to]}</span>}
+              </NavLink>
+            ))}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+function Brand() {
+  return (
+    <div className="flex items-center gap-2.5 px-5 h-16 shrink-0">
+      <Mark />
+      <div className="leading-tight"><div className="font-medium text-[15px]">Easy Medical Record</div><div className="text-[11.5px] text-ink-faint">Al Amal Children’s Clinic</div></div>
+    </div>
+  );
+}
+
+export default function Sidebar({ open, onClose }) {
   return (
     <>
-      <aside className="hidden md:flex w-60 shrink-0 flex-col bg-ink text-white/90 min-h-screen sticky top-0 h-screen">
-        <div className="flex items-center gap-3 px-5 h-16 text-white">
-          <Mark />
-          <span className="font-medium leading-tight">Easy Medical<br /><span className="font-light text-white/70">Record</span></span>
-        </div>
-        <nav className="mt-4 flex flex-col">
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'}
-              className={({ isActive }) => `flex items-center gap-3 px-5 h-11 text-[15px] border-s-[3px] ${isActive ? 'border-[#9FB0FF] bg-white/[.07] text-white' : 'border-transparent text-white/70 hover:text-white hover:bg-white/[.04]'}`}>
-              <Icon d={n.icon} />{t(n.key)}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="mt-auto px-5 pb-5 text-sm">
-          <label className="block text-white/50 text-xs mb-1" htmlFor="role">{t('switchRole')}</label>
-          <select id="role" value={state.userId} onChange={(e) => dispatch({ type: 'setUser', userId: e.target.value })}
-            className="w-full rounded-slip bg-white/10 text-white border border-white/15 h-9 px-2 text-sm">
-            {staff.map((s) => <option key={s.uid} value={s.uid} className="text-ink">{s.name} ({s.roles[0].replace('_', ' ')})</option>)}
-          </select>
-          <p className="mt-3 text-white/50 text-xs">{t('signedInAs')} <span className="text-white/80">{user.name}</span></p>
-          <button className="mt-3 text-[#9FB0FF] hover:text-white text-sm" onClick={() => { const l = lang === 'ar' ? 'en' : 'ar'; i18n.changeLanguage(l); dispatch({ type: 'setLang', lang: l }); }}>{t('language')}</button>
-        </div>
+      <aside className="hidden lg:flex w-[248px] shrink-0 flex-col bg-paper-sheet border-e border-rule h-screen sticky top-0">
+        <Brand />
+        <SideNav />
+        <OfflineNote />
       </aside>
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-ink text-white/70 flex justify-around h-16 pb-[env(safe-area-inset-bottom)]">
-        {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => `flex flex-col items-center justify-center gap-1 flex-1 text-[11px] ${isActive ? 'text-white' : ''}`}>
-            <Icon d={n.icon} />{t(n.key)}
-          </NavLink>
-        ))}
-      </nav>
+      {open && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-ink/30" onClick={onClose}>
+          <aside className="rise h-full w-[272px] bg-paper-sheet flex flex-col shadow-pop" onClick={(e) => e.stopPropagation()}>
+            <Brand />
+            <SideNav onNavigate={onClose} />
+            <OfflineNote />
+          </aside>
+        </div>
+      )}
     </>
+  );
+}
+
+function useOnline() {
+  const [on, setOn] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => { const u = () => setOn(true), d = () => setOn(false); window.addEventListener('online', u); window.addEventListener('offline', d); return () => { window.removeEventListener('online', u); window.removeEventListener('offline', d); }; }, []);
+  return on;
+}
+
+function OfflineNote() {
+  const on = useOnline();
+  return (
+    <div className="px-5 py-3 border-t border-rule text-xs text-ink-faint flex items-center gap-2">
+      <span className={`h-2 w-2 rounded-full ${on ? 'bg-triage-routine' : 'bg-triage-priority'}`} />
+      {on ? 'Online. Changes sync as you work.' : 'Offline. Changes are saved and sync later.'}
+    </div>
+  );
+}
+
+/** Ctrl+K: find a patient or jump to a page. */
+export function CommandPalette({ onClose }) {
+  const { t } = useTranslation();
+  const { state, user } = useStore();
+  const nav = useNavigate();
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const input = useRef(null);
+  useEffect(() => { input.current?.focus(); }, []);
+  const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, '');
+  const items = useMemo(() => {
+    const pages = NAV.flatMap(([, it]) => it).filter((n) => allowed(user, n.need)).map((n) => ({ kind: 'page', id: n.to, title: t(n.key), icon: n.icon, go: n.to }));
+    const pts = can(user, 'patient.readNames') ? state.patients.filter((p) => !p.mergedInto).map((p) => ({ kind: 'patient', id: p.id, title: p.name, sub: `${p.mrn} · ${ageLabel(p.dob)} · ${p.phone || ''}`, p, go: `/patients/${p.id}` })) : [];
+    const nq = norm(q);
+    const match = (x) => !nq || norm(x.title).includes(nq) || norm(x.sub).includes(nq) || (x.p?.ids || []).some((id) => norm(id.value).includes(nq));
+    return [...pts.filter(match).slice(0, 7), ...pages.filter(match).slice(0, 6)];
+  }, [q, state.patients, user, t]);
+  const go = (x) => { nav(x.go); onClose(); };
+  return (
+    <div className="fixed inset-0 z-[60] bg-ink/30 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4" onClick={onClose}>
+      <div role="dialog" aria-label="Search" className="rise w-full max-w-xl card shadow-pop overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-3 px-4 border-b border-rule">
+          <Icon name="search" className="h-5 w-5 text-ink-faint" />
+          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Search patients by name, MRN, phone or ID, or a page"
+            onKeyDown={(e) => { if (e.key === 'Escape') onClose(); if (e.key === 'ArrowDown') { e.preventDefault(); setI((x) => Math.min(items.length - 1, x + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(0, x - 1)); } if (e.key === 'Enter' && items[i]) go(items[i]); }}
+            className="flex-1 h-14 bg-transparent outline-none text-[15px] placeholder:text-ink-faint" aria-label="Search" />
+          <kbd className="text-[11px] text-ink-faint border border-rule rounded px-1.5 py-0.5">Esc</kbd>
+        </div>
+        <ul className="max-h-[50vh] overflow-y-auto py-2">
+          {items.map((x, n) => (
+            <li key={x.kind + x.id}>
+              <button onMouseEnter={() => setI(n)} onClick={() => go(x)} className={`w-full flex items-center gap-3 px-4 py-2 text-start ${n === i ? 'bg-pen-wash' : ''}`}>
+                {x.kind === 'patient' ? <Avatar name={x.title} size={32} /> : <span className="h-8 w-8 rounded-lg bg-paper-grid grid place-items-center text-ink-soft"><Icon name={x.icon} className="h-4 w-4" /></span>}
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium text-[14px]">{x.title}</span>{x.sub && <span className="block truncate text-xs text-ink-soft num">{x.sub}</span>}</span>
+                <span className="text-[11px] text-ink-faint">{x.kind === 'patient' ? 'Patient' : 'Page'}</span>
+              </button>
+            </li>
+          ))}
+          {!items.length && <li className="px-4 py-6 text-sm text-ink-soft">Nothing matches “{q}”.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+export function TopBar({ onMenu, onSearch }) {
+  const { t, i18n } = useTranslation();
+  const { state, dispatch, user, staff } = useStore();
+  const [menu, setMenu] = useState(false);
+  const loc = useLocation();
+  useEffect(() => setMenu(false), [loc.pathname]);
+  const dark = state.theme === 'dark';
+  return (
+    <div className="sticky top-0 z-30 h-14 bg-paper-sheet/85 backdrop-blur border-b border-rule flex items-center gap-2 px-3 md:px-5">
+      <button className="lg:hidden btn-ghost h-9 w-9 px-0" onClick={onMenu} aria-label="Open menu"><Icon name="menu" /></button>
+      <button onClick={onSearch} className="flex items-center gap-2 h-9 rounded-lg border border-rule bg-paper px-3 text-sm text-ink-faint hover:border-ink-faint/50 flex-1 min-w-0 max-w-sm">
+        <Icon name="search" className="h-4 w-4" /><span className="flex-1 text-start truncate">{t('searchPatients')}</span>
+        <kbd className="hidden md:inline text-[11px] border border-rule rounded px-1.5">Ctrl K</kbd>
+      </button>
+      <div className="ms-auto flex items-center gap-0.5 sm:gap-1 shrink-0">
+        <label className="hidden md:flex items-center gap-1.5 h-9 rounded-lg px-2 text-sm text-ink-soft hover:bg-paper-grid">
+          <Icon name="pin" className="h-4 w-4" />
+          <select aria-label="Location" value={state.locationId} onChange={(e) => dispatch({ type: 'setLocation', locationId: e.target.value })} className="bg-transparent outline-none cursor-pointer">
+            {LOCATIONS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </label>
+        <button className="btn-ghost h-9 w-9 px-0" aria-label={dark ? 'Light theme' : 'Dark theme'} onClick={() => dispatch({ type: 'setTheme', theme: dark ? 'light' : 'dark' })}><Icon name={dark ? 'sun' : 'moon'} className="h-[18px] w-[18px]" /></button>
+        <button className="btn-ghost h-9 px-2 text-sm" onClick={() => { const l = i18n.language === 'ar' ? 'en' : 'ar'; i18n.changeLanguage(l); dispatch({ type: 'setLang', lang: l }); }}><Icon name="globe" className="h-[18px] w-[18px]" /><span className="hidden sm:inline">{t('language')}</span></button>
+        <div className="relative">
+          <button className="flex items-center gap-2 h-9 rounded-lg ps-1 pe-2 hover:bg-paper-grid" onClick={() => setMenu((m) => !m)} aria-expanded={menu}>
+            <Avatar name={user.name} size={28} />
+            <span className="hidden md:block text-sm text-start leading-tight"><span className="block">{user.name}</span><span className="block text-[11px] text-ink-faint capitalize">{user.roles[0].replace('_', ' ')}</span></span>
+          </button>
+          {menu && (
+            <div className="rise absolute end-0 mt-2 w-72 card shadow-pop p-2 z-40">
+              <div className="eyebrow px-2 py-1.5">{t('switchRole')}</div>
+              <ul className="max-h-80 overflow-y-auto">
+                {staff.map((s) => (
+                  <li key={s.uid}><button onClick={() => { dispatch({ type: 'setUser', userId: s.uid }); setMenu(false); }} className={`w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-sm hover:bg-paper-grid ${s.uid === user.uid ? 'bg-pen-wash' : ''}`}>
+                    <Avatar name={s.name} size={26} /><span className="flex-1"><span className="block">{s.name}</span><span className="block text-[11px] text-ink-faint capitalize">{s.roles.map((r) => r.replace('_', ' ')).join(', ')}</span></span>
+                    {s.uid === user.uid && <Icon name="check" className="h-4 w-4 text-pen" />}
+                  </button></li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BottomNav() {
+  const { t } = useTranslation();
+  const { user } = useStore();
+  const items = [NAV[0][1][0], NAV[0][1][1], NAV[0][1][2], NAV[0][1][3]].filter((n) => allowed(user, n.need));
+  return (
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-sheet/95 backdrop-blur border-t border-rule flex justify-around h-16 pb-[env(safe-area-inset-bottom)]">
+      {items.map((n) => (
+        <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => `flex flex-col items-center justify-center gap-1 flex-1 text-[11px] ${isActive ? 'text-pen' : 'text-ink-soft'}`}>
+          <Icon name={n.icon} />{t(n.key)}
+        </NavLink>
+      ))}
+    </nav>
   );
 }
