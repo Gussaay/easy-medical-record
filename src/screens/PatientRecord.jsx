@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../data/store.jsx';
 import { ageInMonths, ageLabel } from '../lib/growth.js';
@@ -15,6 +15,7 @@ const optLabel = (fieldId, v, lang) => label(allFields(ped).find((f) => f.id ===
 export default function PatientRecord() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const { state, dispatch, user } = useStore();
@@ -64,7 +65,7 @@ export default function PatientRecord() {
           ) : (
             <div className="bg-paper-sheet border border-rule p-6">
               <p className="text-ink-soft">{ticket ? t('inClinic', { step: t(ticket.step) }) : t('notInClinic')}</p>
-              {canWrite ? <button className="btn-pen mt-4" onClick={() => setParams({ visit: '1' })}>{t('startVisit')}</button>
+              {canWrite ? <div className="mt-4 flex flex-wrap gap-2"><button className="btn-pen" onClick={() => setParams({ visit: '1' })}>{t('startVisit')}</button><button className="btn-line" onClick={() => { dispatch({ type: 'teleCreate', patientId: p.id, mode: 'video' }); nav('/telemedicine'); }}>Start a telemedicine visit</button></div>
                 : <p className="text-sm text-ink-faint mt-2">{t('clinicianOnly')}</p>}
             </div>
           )}
@@ -80,6 +81,7 @@ export default function PatientRecord() {
                 <div className="mt-1 font-medium">{(e.values.classification || []).map((c) => optLabel('classification', c, lang)).join(', ') || 'Visit'}</div>
                 <div className="num text-sm text-ink-soft mt-0.5" dir="auto">{['weight', 'temp', 'muac'].filter((k) => e.values[k]).map((k) => `${label(allFields(ped).find((f) => f.id === k).label, lang)} ${e.values[k]}${allFields(ped).find((f) => f.id === k).unit === '°C' ? '°' : ' ' + allFields(ped).find((f) => f.id === k).unit}`).join(' · ')}</div>
                 {e.values.plan && <p className="text-sm mt-1">{e.values.plan}</p>}
+                {e.telemed && <p className="text-xs text-pen mt-1">Telemedicine, {e.telemed.mode}{e.telemed.minutes ? `, ${e.telemed.minutes} min` : ''}{e.telemed.messages?.length ? `, ${e.telemed.messages.length} messages` : ''}</p>}
                 {e.flags?.length > 0 && <p className="text-xs text-triage-emergency mt-1">{e.flags.length} alert{e.flags.length > 1 ? 's' : ''} at the visit</p>}
               </li>
             ))}

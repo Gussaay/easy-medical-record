@@ -4,7 +4,7 @@ import { initReactI18next } from 'react-i18next';
 // English and Arabic from day one. Template labels carry their own two
 // languages; these are the app's own words.
 const en = {
-  today: 'Today', patients: 'Patients', appointments: 'Appointments', dashboards: 'Dashboards', settings: 'Settings',
+  today: 'Today', telemedicine: 'Telemedicine', patients: 'Patients', appointments: 'Appointments', dashboards: 'Dashboards', settings: 'Settings',
   checkin: 'Check-in', triage: 'Triage', waiting: 'Waiting', consult: 'With clinician', done: 'Done',
   emergency: 'Emergency', priority: 'Priority', routine: 'Routine',
   min: 'min', startTriage: 'Triage', callIn: 'Call in', openVisit: 'Open visit', sendToTriage: 'Send to triage',
@@ -18,7 +18,7 @@ const en = {
   notInClinic: 'Not in clinic today.', inClinic: 'In clinic today: {{step}}.', startVisit: 'Start a visit', problems: 'Problems', weightForAge: 'weight for age', clinicianOnly: 'Visits are written by clinicians. Your role can view this summary.',
 };
 const ar = {
-  today: 'اليوم', patients: 'المرضى', appointments: 'المواعيد', dashboards: 'لوحات المؤشرات', settings: 'الإعدادات',
+  today: 'اليوم', telemedicine: 'الطب عن بعد', patients: 'المرضى', appointments: 'المواعيد', dashboards: 'لوحات المؤشرات', settings: 'الإعدادات',
   checkin: 'الاستقبال', triage: 'الفرز', waiting: 'الانتظار', consult: 'مع الطبيب', done: 'انتهت',
   emergency: 'طارئ', priority: 'أولوية', routine: 'عادي',
   min: 'د', startTriage: 'فرز', callIn: 'استدعاء', openVisit: 'فتح الزيارة', sendToTriage: 'إلى الفرز',

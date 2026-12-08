@@ -66,10 +66,12 @@ function Field({ f, value, onChange, ctx, lang, computed }) {
   );
 }
 
-export default function VisitForm({ template, patient, ctx, initial, onSign, canSign }) {
+export default function VisitForm({ template, patient, ctx, initial, onSign, canSign, values: controlled, onValues, signLabel, highlight = {} }) {
   const { i18n, t } = useTranslation();
   const lang = i18n.language;
-  const [values, setValues] = useState(initial || {});
+  const [own, setOwn] = useState(initial || {});
+  const values = controlled || own;
+  const setValues = (fn) => { const next = typeof fn === 'function' ? fn(values) : fn; if (onValues) onValues(next); else setOwn(next); };
   const [tried, setTried] = useState(false);
   const computed = useMemo(() => computeAll(template, values, ctx, COMPUTE), [template, values, ctx]);
   const all = { ...values, ...computed };
@@ -97,12 +99,12 @@ export default function VisitForm({ template, patient, ctx, initial, onSign, can
           <section key={s.id} id={`sec-${s.id}`} className="bg-paper-sheet border border-rule px-5 pt-4 pb-2 mb-4 scroll-mt-40">
             <h3 className="font-medium text-[17px]">{label(s.title, lang)}</h3>
             <div className={s.id === 'vitals' ? 'grid grid-cols-2 md:grid-cols-3 gap-x-6' : 'ruled'}>
-              {s.fields.map((f) => <Field key={f.id} f={f} value={values[f.id]} onChange={(v) => setValues((x) => ({ ...x, [f.id]: v }))} ctx={ctx} lang={lang} computed={computed} />)}
+              {s.fields.map((f) => <div key={f.id} className={highlight[f.id] ? 'bg-pen-wash/60 -mx-2 px-2 rounded-slip transition-colors' : ''}><Field f={f} value={values[f.id]} onChange={(v) => setValues((x) => ({ ...x, [f.id]: v }))} ctx={ctx} lang={lang} computed={computed} /></div>)}
             </div>
           </section>
         ))}
         <div className="sticky bottom-16 md:bottom-0 bg-paper/95 backdrop-blur border-t border-rule py-3 flex flex-wrap items-center gap-3">
-          <button className="btn-pen" disabled={!canSign} title={canSign ? '' : 'Only a clinician can sign a visit'}>{t('signVisit')}</button>
+          <button className="btn-pen" disabled={!canSign} title={canSign ? '' : 'Only a clinician can sign a visit'}>{signLabel || t('signVisit')}</button>
           {tried && missing.length > 0 && <span className="text-sm text-triage-priority">{t('missing')}: {missing.length}. Fill the fields marked * to sign.</span>}
           {!tried && <span className="text-sm text-ink-faint">Signing locks the visit. Later changes are added as amendments.</span>}
         </div>

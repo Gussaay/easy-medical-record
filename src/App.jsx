@@ -9,6 +9,9 @@ import PatientRecord from './screens/PatientRecord.jsx';
 import Appointments from './screens/Appointments.jsx';
 import Dashboards from './screens/Dashboards.jsx';
 import Settings from './screens/Settings.jsx';
+import Telemedicine from './screens/Telemedicine.jsx';
+import TeleRoom from './screens/TeleRoom.jsx';
+import JoinVisit from './screens/JoinVisit.jsx';
 
 function Shell() {
   const { i18n, t } = useTranslation();
@@ -26,6 +29,8 @@ function Shell() {
           <Route path="/patients/:id" element={<PatientRecord />} />
           <Route path="/appointments" element={<Appointments />} />
           <Route path="/dashboards" element={<Dashboards />} />
+          <Route path="/telemedicine" element={<Telemedicine />} />
+          <Route path="/telemedicine/:id" element={<TeleRoom />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
       </div>
@@ -36,5 +41,6 @@ function Shell() {
 // HashRouter so the same build works from Hosting, the Capacitor WebView and
 // a plain file preview without server rewrites.
 export default function App() {
-  return <StoreProvider><HashRouter><Shell /></HashRouter></StoreProvider>;
+  // The parent's join page has no staff navigation.
+  return <StoreProvider><HashRouter><Routes><Route path="/join/:token" element={<JoinVisit />} /><Route path="*" element={<Shell />} /></Routes></HashRouter></StoreProvider>;
 }

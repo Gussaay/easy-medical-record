@@ -7,6 +7,7 @@ const NAV = [
   { to: '/', key: 'today', icon: 'M4 6h16M4 12h10M4 18h6' },
   { to: '/patients', key: 'patients', icon: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5 8c0-3 2.2-5 5-5s5 2 5 5M16 11a2.5 2.5 0 1 0 0-5M16 14c2.5 0 4.5 1.8 4.5 4.5' },
   { to: '/appointments', key: 'appointments', icon: 'M5 6h14v13H5zM5 10h14M9 3v5M15 3v5' },
+  { to: '/telemedicine', key: 'telemedicine', icon: 'M3 7h12v10H3zM15 10l6-3v10l-6-3' },
   { to: '/dashboards', key: 'dashboards', icon: 'M5 19V11M10 19V5M15 19v-6M20 19V9' },
   { to: '/settings', key: 'settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1' },
 ];

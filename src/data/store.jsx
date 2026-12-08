@@ -6,21 +6,23 @@
 // screens do not change. Every action also appends to an audit list, the way
 // the audit Cloud Function will.
 
-import React, { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
 import { PATIENTS, ENCOUNTERS, TICKETS, APPOINTMENTS, STAFF, FACILITY } from '../demo/seed.js';
 import { nextStep, effectiveLevel } from '../lib/triage.js';
+import { createSession } from '../lib/telemed.js';
 
 const KEY = 'emr-demo-v1';
-const fresh = () => ({ patients: PATIENTS, encounters: ENCOUNTERS, tickets: TICKETS, appointments: APPOINTMENTS, audit: [], userId: 'u-doc', lang: 'en' });
+const fresh = () => ({ patients: PATIENTS, encounters: ENCOUNTERS, tickets: TICKETS, appointments: APPOINTMENTS, telemed: [], audit: [], userId: 'u-doc', lang: 'en' });
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.patients ? s : fresh(); } catch { return fresh(); }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.patients ? { telemed: [], ...s } : fresh(); } catch { return fresh(); }
 }
 
 const log = (s, what, target) => [{ at: Date.now(), who: s.userId, what, target }, ...s.audit].slice(0, 500);
 
 function reducer(s, a) {
   switch (a.type) {
+    case 'sync': return { ...a.state, userId: s.userId, lang: s.lang };
     case 'reset': return { ...fresh(), userId: s.userId, lang: s.lang };
     case 'setUser': return { ...s, userId: a.userId };
     case 'setLang': return { ...s, lang: a.lang };
@@ -50,7 +52,7 @@ function reducer(s, a) {
     }
     case 'signEncounter': {
       const user = STAFF.find((u) => u.uid === s.userId);
-      const e = { id: `e${Date.now()}`, patientId: a.patientId, date: new Date().toISOString().slice(0, 10), by: user?.name, signed: true, values: a.values, template: 'pediatrics@1', flags: a.flags };
+      const e = { id: `e${Date.now()}`, patientId: a.patientId, date: new Date().toISOString().slice(0, 10), by: user?.name, signed: true, values: a.values, template: 'pediatrics@1', flags: a.flags, ...(a.telemed ? { telemed: a.telemed } : {}) };
       const patients = s.patients.map((p) => (p.id === a.patientId && a.values.weight ? { ...p, growth: [...p.growth, { date: e.date, weight: Number(a.values.weight) }] } : p));
       const tickets = s.tickets.map((t) => (t.patientId === a.patientId && t.step === 'consult' ? { ...t, step: 'done', stepSince: Date.now() } : t));
       return { ...s, patients, tickets, encounters: [e, ...s.encounters], audit: log(s, 'signed visit', a.patientId) };
@@ -59,6 +61,15 @@ function reducer(s, a) {
       const ap = { id: `a${Date.now()}`, status: 'booked', ...a.appointment };
       return { ...s, appointments: [...s.appointments, ap], audit: log(s, 'booked appointment', a.appointment.patientId) };
     }
+    case 'teleCreate': {
+      const user = STAFF.find((u) => u.uid === s.userId);
+      const t = createSession({ patientId: a.patientId, clinician: user?.name, mode: a.mode });
+      return { ...s, telemed: [t, ...s.telemed], audit: log(s, `made a ${a.mode} visit link`, a.patientId), lastTele: t.id };
+    }
+    case 'teleUpdate':
+      return { ...s, telemed: s.telemed.map((t) => (t.id === a.id ? { ...t, ...a.patch } : t)) };
+    case 'teleEnd':
+      return { ...s, telemed: s.telemed.map((t) => (t.id === a.id ? { ...t, status: 'ended', endedAt: Date.now() } : t)), audit: log(s, 'ended telemedicine visit', a.id) };
     default: return s;
   }
 }
@@ -67,7 +78,16 @@ const Ctx = createContext(null);
 
 export function StoreProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, load);
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ } }, [state]);
+  const fromOtherTab = useRef(false); // a state that came from another tab is not written back
+  useEffect(() => {
+    if (fromOtherTab.current) { fromOtherTab.current = false; return; }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
+  }, [state]);
+  useEffect(() => {
+    const onStorage = (e) => { if (e.key === KEY && e.newValue) { try { fromOtherTab.current = true; dispatch({ type: 'sync', state: JSON.parse(e.newValue) }); } catch { /* ignore */ } } };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   const user = useMemo(() => STAFF.find((u) => u.uid === state.userId) || STAFF[0], [state.userId]);
   const value = useMemo(() => ({ state, dispatch, user, staff: STAFF, facility: FACILITY }), [state, user]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
