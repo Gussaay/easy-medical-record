@@ -7,6 +7,7 @@ import { PROGRAMS, VISIT_TYPES, LOCATIONS, NOTE_TYPES, CONDITIONS } from '../../
 import { Card, Drawer, Empty, Icon, Field, Tabs, fmtDate, fmtDateTime, fmtTime } from '../../components/ui.jsx';
 import ped from '../../templates/pediatrics.v1.json';
 import { SectionHead } from './common.jsx';
+import PrintSheet, { printSheet, SheetSection } from '../../components/PrintSheet.jsx';
 
 const F = Object.fromEntries(allFields(ped).map((f) => [f.id, f]));
 const optLabel = (fieldId, v) => label(F[fieldId]?.options?.find((o) => o.value === v)?.label, 'en') || v;
@@ -17,6 +18,7 @@ export function VisitsTab({ p, state }) {
   const within = (v, at) => at >= v.start - 6e4 && at <= (v.end || Date.now()) + 6e4;
   const day = (d) => new Date(d).getTime();
   const [openId, setOpenId] = useState(visits[0]?.id);
+  const [sheetV, setSheetV] = useState(null);
   // Encounters before visits existed carry only a date: place them by day.
   const loose = state.encounters.filter((e) => e.patientId === p.id && !visits.some((v) => new Date(v.start).toISOString().slice(0, 10) === e.date));
   return (
@@ -52,6 +54,7 @@ export function VisitsTab({ p, state }) {
                     {vit.length > 0 && <div><div className="eyebrow">Vitals</div>{vit.map((x) => <p key={x.id} className="num text-ink-soft mt-0.5">{fmtTime(x.at)} · {[['temp', '°C'], ['hr', '/min HR'], ['rr', '/min RR'], ['spo2', '% SpO₂'], ['weight', 'kg']].filter(([k]) => x[k] != null).map(([k, u]) => `${x[k]} ${u}`).join(' · ')}</p>)}</div>}
                     {ord.length > 0 && <div><div className="eyebrow">Orders</div><ul className="mt-0.5 space-y-0.5">{ord.map((o) => <li key={o.id} className="text-ink-soft">{orderLine(o)}</li>)}</ul></div>}
                     {notes.map((x) => <div key={x.id}><div className="eyebrow">{x.type} · {x.by}</div><p className="mt-0.5 whitespace-pre-wrap">{x.text}</p></div>)}
+                    {n > 0 && <div><button className="btn-line btn-sm" onClick={() => { setSheetV({ v, enc, vit, ord, notes }); printSheet(); }}>Print visit summary</button></div>}
                   </div>
                 )}
               </li>
@@ -61,6 +64,20 @@ export function VisitsTab({ p, state }) {
             <li key={e.id} className="card px-5 py-3.5 text-sm"><span className="font-medium">{e.date}</span> <span className="text-ink-soft">· {(e.values.classification || []).map((c) => optLabel('classification', c)).join(', ') || 'Visit'} · {e.by}</span></li>
           ))}
         </ol>
+      )}
+      {sheetV && (
+        <PrintSheet title="Visit summary" patient={p} sub={`${fmtDate(sheetV.v.start)} · ${VISIT_TYPES.find((x) => x.id === sheetV.v.type)?.name || ''}`}>
+          {sheetV.enc.map((e) => (
+            <SheetSection key={e.id} title={(e.values.classification || []).map((c) => optLabel('classification', c)).join(', ') || 'Visit'}>
+              {e.values.main_complaint && <p><b>Complaint:</b> {e.values.main_complaint}</p>}
+              {e.values.plan && <p><b>Plan:</b> {e.values.plan}</p>}
+              <p>Signed by {e.by}</p>
+            </SheetSection>
+          ))}
+          {sheetV.vit.length > 0 && <SheetSection title="Vitals">{sheetV.vit.map((x) => <p key={x.id}>{fmtTime(x.at)} · {[['temp', '°C'], ['hr', '/min HR'], ['rr', '/min RR'], ['spo2', '% SpO₂'], ['weight', 'kg'], ['height', 'cm'], ['muac', 'mm MUAC']].filter(([k]) => x[k] != null).map(([k, u]) => `${x[k]} ${u}`).join(' · ')}</p>)}</SheetSection>}
+          {sheetV.ord.length > 0 && <SheetSection title="Orders"><ul>{sheetV.ord.map((o) => <li key={o.id}>{orderLine(o)}</li>)}</ul></SheetSection>}
+          {sheetV.notes.map((x) => <SheetSection key={x.id} title={`${x.type} · ${x.by}`}><p>{x.text}</p></SheetSection>)}
+        </PrintSheet>
       )}
     </div>
   );

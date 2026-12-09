@@ -15,7 +15,8 @@ import { findDuplicates } from '../lib/identity.js';
 import { orderLine, isActive } from '../lib/orders.js';
 import { VISIT_TYPES, LOCATIONS, WARDS, PROGRAMS } from '../demo/catalog.js';
 import Banner from './chart/Banner.jsx';
-import VitalsTab, { VitalTiles } from './chart/Vitals.jsx';
+import PrintSheet, { printSheet, SheetSection } from '../components/PrintSheet.jsx';
+import VitalsTab, { VitalTiles, latestVitals } from './chart/Vitals.jsx';
 import ConditionsTab, { AllergiesTab } from './chart/Conditions.jsx';
 import { OrderBasket, MedicationsTab, ResultsTab } from './chart/Orders.jsx';
 import { VisitsTab, ImmunizationsTab, ProgramsTab, NotesTab, AttachmentsTab, AppointmentsTab, recentResults } from './chart/More.jsx';
@@ -54,19 +55,19 @@ const optLabel = (fieldId, v, lang) => label(allFields(ped).find((f) => f.id ===
 
 // The chart's pages, in the order of OpenMRS 3's patient chart.
 const PAGES = [
-  ['summary', 'Summary', 'home'],
-  ['form', 'Visit form', 'form'],
-  ['vitals', 'Vitals and growth', 'activity'],
-  ['conditions', 'Conditions', 'heart'],
-  ['allergies', 'Allergies', 'alert'],
-  ['medications', 'Medications', 'pill'],
-  ['results', 'Lab results', 'flask'],
-  ['visits', 'Visits', 'calendar'],
-  ['immunizations', 'Immunizations', 'syringe'],
-  ['programs', 'Programmes', 'program'],
-  ['notes', 'Notes', 'note'],
-  ['attachments', 'Attachments', 'clip'],
-  ['appointments', 'Appointments', 'calendar'],
+  ['summary', 'tab_summary', 'home'],
+  ['form', 'tab_form', 'form'],
+  ['vitals', 'tab_vitals', 'activity'],
+  ['conditions', 'tab_conditions', 'heart'],
+  ['allergies', 'tab_allergies', 'alert'],
+  ['medications', 'tab_medications', 'pill'],
+  ['results', 'tab_results', 'flask'],
+  ['visits', 'tab_visits', 'calendar'],
+  ['immunizations', 'tab_immunizations', 'syringe'],
+  ['programs', 'tab_programs', 'program'],
+  ['notes', 'tab_notes', 'note'],
+  ['attachments', 'tab_attachments', 'clip'],
+  ['appointments', 'tab_appointments', 'calendar'],
 ];
 
 function Summary({ p, state, go, user }) {
@@ -140,6 +141,22 @@ function AddToList({ p, state, onClose, dispatch }) {
   );
 }
 
+function ReferralPanel({ p, onClose, onPrint }) {
+  const [to, setTo] = useState('');
+  const [reason, setReason] = useState('');
+  const [urgency, setUrgency] = useState('routine');
+  return (
+    <Drawer title="Referral letter" sub={p.name} onClose={onClose} footer={<><button className="btn-pen" disabled={!to.trim() || !reason.trim()} onClick={() => onPrint({ to: to.trim(), reason: reason.trim(), urgency })}>Print the letter</button><button className="btn-line" onClick={onClose}>Cancel</button></>}>
+      <div className="space-y-4">
+        <Field label="Referred to"><input className="field" value={to} onChange={(e) => setTo(e.target.value)} placeholder="e.g. Children’s Hospital — cardiology" /></Field>
+        <Field label="Reason"><textarea rows="3" className="field h-auto py-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What the receiving team needs to know and do" /></Field>
+        <Field label="Urgency"><select className="field" value={urgency} onChange={(e) => setUrgency(e.target.value)}><option value="routine">Routine</option><option value="urgent">Urgent</option></select></Field>
+        <p className="text-sm text-ink-soft">The letter carries the child’s active conditions, allergies and current medications from the record.</p>
+      </div>
+    </Drawer>
+  );
+}
+
 function RequestAdmission({ p, onClose, onSave }) {
   const [wardId, setWard] = useState(WARDS[0].id);
   const [reason, setReason] = useState('');
@@ -163,7 +180,9 @@ export default function PatientRecord() {
   const { state, dispatch, user, facility } = useStore();
   const p = state.patients.find((x) => x.id === id);
   const [justSigned, setJustSigned] = useState(false);
-  const [sheet, setSheet] = useState(null); // card | merge | visit | list | admit
+  const [sheet, setSheet] = useState(null); // card | merge | visit | list | admit | referral
+  const [referral, setReferral] = useState(null);
+  const [summaryPrint, setSummaryPrint] = useState(false);
   const [basket, setBasket] = useState([]);
   const [basketOpen, setBasketOpen] = useState(null);
   useEffect(() => { if (p) dispatch({ type: 'viewPatient', patientId: p.id }); }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -183,6 +202,8 @@ export default function PatientRecord() {
     startVisit: () => setSheet('visit'),
     menu: [
       ['Patient card with QR', () => setSheet('card'), 'user'],
+      ['Print chart summary', () => { setSummaryPrint(true); printSheet(); }, 'note'],
+      canWrite && ['Referral letter', () => setSheet('referral'), 'clip'],
       can(user, 'list.manage') && ['Add to a patient list', () => setSheet('list'), 'list'],
       can(user, 'order.write') && ['Order basket', () => setBasketOpen('basket'), 'pill'],
       can(user, 'ward.admit') && !state.admissions.some((a) => a.patientId === p.id && ['requested', 'admitted'].includes(a.status)) && ['Request admission', () => setSheet('admit'), 'bed'],
@@ -209,7 +230,7 @@ export default function PatientRecord() {
           <ul className="flex lg:flex-col gap-1 lg:gap-0.5 pb-2 lg:pb-0 border-b lg:border-0 border-rule">
             {pages.map(([k, l, icon]) => (
               <li key={k}><button onClick={() => go(k)} className={`flex items-center gap-2.5 whitespace-nowrap w-full rounded-lg px-3 h-9 text-sm ${tab === k ? 'bg-pen-wash text-pen font-medium' : 'text-ink-soft hover:bg-paper-grid hover:text-ink'}`}>
-                <Icon name={icon} className="h-4 w-4" /><span className="flex-1 text-start">{l}</span>{count[k] ? <span className="num text-xs opacity-70">{count[k]}</span> : null}
+                <Icon name={icon} className="h-4 w-4" /><span className="flex-1 text-start">{t(l)}</span>{count[k] ? <span className="num text-xs opacity-70">{count[k]}</span> : null}
               </button></li>
             ))}
           </ul>
@@ -223,6 +244,12 @@ export default function PatientRecord() {
               <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
                 <h2 className="text-lg font-medium">{label(ped.title, lang)} <span className="text-ink-faint text-sm font-normal">template v{ped.version}</span></h2>
                 {ticket && <LevelTag ticket={ticket} />}
+              </div>
+              {/* One-screen consult: allergies and the latest vitals stay in
+                  view while the form is written, no tab-hopping. */}
+              <div className="card px-4 py-3 mb-4">
+                {p.allergies?.length > 0 && <p className="text-sm mb-2"><span className="text-ink-faint">Allergies</span> <span className="text-triage-emergency font-medium">{p.allergies.join(', ')}</span></p>}
+                <VitalTiles p={p} list={state.vitals.filter((v) => v.patientId === p.id)} compact />
               </div>
               <VisitForm template={ped} patient={p} ctx={ctx} canSign={can(user, 'note.sign')} getChecks={(values) => runChecks({ template: ped, values, patient: p, encounters: state.encounters })}
                 initial={ticket?.triage ? { ...Object.fromEntries(Object.entries(ticket.triage.vitals || {}).map(([k, v]) => [k, String(v)])), ...(ticket.triage.dangerSigns?.length ? { danger_signs: ticket.triage.dangerSigns } : {}) } : {}}
@@ -248,6 +275,48 @@ export default function PatientRecord() {
       {sheet === 'visit' && <StartVisit p={p} state={state} onClose={() => setSheet(null)} onStart={(visitType, locationId) => { dispatch({ type: 'startVisit', patientId: p.id, visitType, locationId }); setSheet(null); }} />}
       {sheet === 'list' && <AddToList p={p} state={state} dispatch={dispatch} onClose={() => setSheet(null)} />}
       {sheet === 'admit' && <RequestAdmission p={p} onClose={() => setSheet(null)} onSave={(wardId, reason) => { dispatch({ type: 'requestAdmission', patientId: p.id, wardId, reason }); setSheet(null); }} />}
+      {sheet === 'referral' && <ReferralPanel p={p} onClose={() => setSheet(null)} onPrint={(d) => { setReferral(d); setSheet(null); printSheet(); }} />}
+      {summaryPrint && (
+        <PrintSheet title="Chart summary" patient={p} facilityName={facility.name}>
+          <SheetSection title="Conditions">
+            {state.conditions.filter((c) => c.patientId === p.id && c.status === 'active').map((c) => <p key={c.id}>{c.name} ({c.code}) · since {c.onset}</p>)}
+            {!state.conditions.some((c) => c.patientId === p.id && c.status === 'active') && <p>None recorded.</p>}
+          </SheetSection>
+          <SheetSection title="Allergies"><p>{p.allergies?.length ? p.allergies.join(', ') : 'No known allergies'}</p></SheetSection>
+          <SheetSection title="Latest vitals">
+            <p>{(() => { const last = latestVitals(state.vitals.filter((v) => v.patientId === p.id)); const parts = [['temp', '°C'], ['hr', '/min'], ['rr', '/min'], ['spo2', '% SpO₂'], ['weight', 'kg'], ['height', 'cm'], ['muac', 'mm MUAC'], ['head', 'cm head']].filter(([k]) => last[k]).map(([k, u]) => `${k === 'head' ? 'Head' : k[0].toUpperCase() + k.slice(1)} ${last[k].value} ${u}`); return parts.length ? parts.join(' · ') : 'None recorded.'; })()}</p>
+          </SheetSection>
+          <SheetSection title="Active medications">
+            {state.orders.filter((o) => o.patientId === p.id && o.kind === 'drug' && isActive(o)).map((o) => <p key={o.id}>{orderLine(o)}</p>)}
+            {!state.orders.some((o) => o.patientId === p.id && o.kind === 'drug' && isActive(o)) && <p>None.</p>}
+          </SheetSection>
+          <SheetSection title="Immunizations">
+            <p>{immunizationStatus(p, state.encounters).filter((s) => s.status !== 'upcoming').map((s) => `${s.label}: ${s.status}`).join(' · ') || 'Up to date for age.'}</p>
+          </SheetSection>
+          <SheetSection title="Recent visits">
+            {state.encounters.filter((e) => e.patientId === p.id).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3).map((e) => <p key={e.id}>{e.date} · {(e.values.classification || []).join(', ') || 'Visit'} · {e.by}{e.values.plan ? ` — ${e.values.plan}` : ''}</p>)}
+          </SheetSection>
+        </PrintSheet>
+      )}
+      {referral && (
+        <PrintSheet title="Referral letter" patient={p} facilityName={facility.name} foot={`Referred by ${user.name}, ${facility.name}. Printed from Easy Medical Record.`}>
+          <p>To: <b>{referral.to}</b></p>
+          <p style={{ marginTop: '6pt' }}>Dear colleagues,</p>
+          <p style={{ marginTop: '4pt' }}>Please see this child, referred {referral.urgency === 'urgent' ? <b>urgently</b> : 'from our clinic'} {referral.urgency === 'urgent' ? 'from our clinic' : 'for assessment and management'}.</p>
+          <SheetSection title="Reason for referral"><p>{referral.reason}</p></SheetSection>
+          <SheetSection title="Active conditions">
+            {state.conditions.filter((c) => c.patientId === p.id && c.status === 'active').map((c) => <p key={c.id}>{c.name} ({c.code})</p>)}
+            {!state.conditions.some((c) => c.patientId === p.id && c.status === 'active') && <p>None recorded.</p>}
+          </SheetSection>
+          <SheetSection title="Allergies"><p>{p.allergies?.length ? p.allergies.join(', ') : 'No known allergies'}</p></SheetSection>
+          <SheetSection title="Current medications">
+            {state.orders.filter((o) => o.patientId === p.id && o.kind === 'drug' && isActive(o)).map((o) => <p key={o.id}>{orderLine(o)}</p>)}
+            {!state.orders.some((o) => o.patientId === p.id && o.kind === 'drug' && isActive(o)) && <p>None.</p>}
+          </SheetSection>
+          <p style={{ marginTop: '12pt' }}>Thank you for seeing this child. Please send your findings back with the family.</p>
+          <p style={{ marginTop: '10pt' }}>{user.name}</p>
+        </PrintSheet>
+      )}
     </div>
   );
 }

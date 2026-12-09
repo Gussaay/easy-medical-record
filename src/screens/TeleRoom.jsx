@@ -5,7 +5,8 @@ import { useStore } from '../data/store.jsx';
 import { can } from '../lib/access.js';
 import { ageInMonths, ageLabel } from '../lib/growth.js';
 import { pendingCapture, applyCapture, appendTo, INTAKE, joinUrl, linkProblem } from '../lib/telemed.js';
-import { openChannel } from '../lib/channel.js';
+import { openVisitChannel } from '../lib/channel.js';
+import { publishSession } from '../lib/firestoreChannel.js';
 import { useCall, useCaptions } from '../lib/useCall.js';
 import { allFields, label } from '../lib/templateEngine.js';
 import CallStage from '../components/CallStage.jsx';
@@ -42,16 +43,20 @@ export default function TeleRoom() {
   const [flash, setFlash] = useState({});
   const [preview, setPreview] = useState(false);
   const [copied, setCopied] = useState('');
+  const [demoLine, setDemoLine] = useState(false);
+
+  // Publish the visit's card so the link opens on the parent's own phone.
+  useEffect(() => { if (session && patient) publishSession(session, patient); }, [session?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!session) return undefined;
-    ch.current = openChannel(session.id, (m) => {
+    ch.current = openVisitChannel(session.id, (m) => {
       if (m.type === 'hello') { setParentOnline(true); ch.current.send('here', { name: user.name }); }
       else if (m.type === 'here') setParentOnline(true);
       else if (m.type === 'intake') setIntake(m.data || {});
       else if (m.type === 'chat') setMessages((l) => [...l, m.data]);
       else call.onSignal(m);
-    });
+    }, { onFallback: () => setDemoLine(true) });
     ch.current.send('hello', { name: user.name });
     return () => { ch.current?.close(); ch.current = null; };
   }, [session?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,6 +113,7 @@ export default function TeleRoom() {
             {call.state === 'calling' && <button className="btn-line" onClick={() => call.hangup()}>Cancel call</button>}
             <span className="text-sm text-ink-soft">{parentOnline ? 'Text chat is open. Calls are not recorded.' : 'Send the link to the parent. Text, voice and video start once they open it.'}</span>
           </div>
+          {demoLine && <p className="mt-2 text-xs text-triage-priority">Demo line: the internet line could not be opened, so this visit currently works only between tabs of this browser. Deploy the Firestore rules and enable Anonymous sign-in (see the telemedicine note in the README) to let parents join from their phones.</p>}
           {call.error && <p role="alert" className="mt-2 text-sm text-triage-priority">{call.error}</p>}
 
           <h2 className="text-lg mt-8 mb-3">{label(ped.title, lang)} by telemedicine <span className="text-sm text-ink-faint">Parent answers move in when you accept them</span></h2>

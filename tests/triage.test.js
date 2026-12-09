@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { orderQueue, nextStep, effectiveLevel } from '../src/lib/triage.js';
-import { zScore, lmsAt, DEMO_WFA, ageInMonths } from '../src/lib/growth.js';
+import { zScore, lmsAt, ageInMonths } from '../src/lib/growth.js';
 
 describe('queue', () => {
   const t = (id, level, at, dangerSigns) => ({ id, arrivedAt: at, triage: { level, dangerSigns } });
@@ -16,11 +16,12 @@ describe('queue', () => {
 });
 
 describe('growth', () => {
-  it('gives z = 0 at the median', () => {
-    expect(zScore(9.6, lmsAt(DEMO_WFA, 'male', 12))).toBeCloseTo(0, 6);
+  it('gives z = 0 at the median (WHO 2006, boys, 12 months)', () => {
+    const lms = lmsAt('wfa', 'male', 365);
+    expect(zScore(lms[1], lms)).toBeCloseTo(0, 6);
   });
   it('interpolates between ages', () => {
-    const [, M] = lmsAt(DEMO_WFA, 'female', 10);
+    const [, M] = lmsAt('wfa', 'female', 304);
     expect(M).toBeGreaterThan(8.2);
     expect(M).toBeLessThan(8.9);
   });

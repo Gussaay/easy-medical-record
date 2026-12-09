@@ -39,14 +39,37 @@ export function isActive(o, now = Date.now()) {
   return now < o.at + o.durationDays * 864e5;
 }
 
+/**
+ * Dose-range guardrails: the order's dose against the formulary's usual
+ * maxima for this drug (catalog maxDosePerKg / maxDayPerKg / maxDoseMg),
+ * using the child's weight. Only milligram orders can be checked this way.
+ */
+export function doseIssues(o, weightKg) {
+  const d = drugById(o?.drugId);
+  const dose = Number(o?.dose);
+  if (!d || !(dose > 0) || d.unit !== 'mg') return [];
+  const out = [];
+  if (d.maxDoseMg && dose > d.maxDoseMg) out.push(`${d.name} ${dose} mg is above the single-dose maximum of ${d.maxDoseMg} mg.`);
+  if (weightKg > 0) {
+    const perKg = dose / weightKg;
+    if (d.maxDosePerKg && perKg > d.maxDosePerKg) out.push(`${d.name} at ${perKg.toFixed(1)} mg/kg is above the usual maximum of ${d.maxDosePerKg} mg/kg per dose.`);
+    const f = freqById(o.frequency);
+    if (d.maxDayPerKg && f?.perDay) {
+      const day = perKg * f.perDay;
+      if (day > d.maxDayPerKg) out.push(`${d.name} at ${day.toFixed(0)} mg/kg/day is above the usual maximum of ${d.maxDayPerKg} mg/kg/day.`);
+    }
+  }
+  return out;
+}
+
 /** Problems with a drug order before it can be signed. */
-export function validateDrugOrder(o) {
+export function validateDrugOrder(o, weightKg) {
   const out = [];
   if (!o.drugId || !drugById(o.drugId)) out.push('Pick a drug');
   if (!(Number(o.dose) > 0)) out.push('Enter a dose');
   if (!freqById(o.frequency)) out.push('Pick how often');
   if (!freqById(o.frequency)?.once && o.frequency !== 'prn' && !(Number(o.durationDays) > 0)) out.push('Enter how many days');
-  return out;
+  return [...out, ...doseIssues(o, weightKg)];
 }
 
 /**

@@ -4,7 +4,22 @@ import { ageLabel } from '../../lib/growth.js';
 import { can } from '../../lib/access.js';
 import { immunizationStatus } from '../../lib/immunization.js';
 import { PROGRAMS, VISIT_TYPES } from '../../demo/catalog.js';
-import { Avatar, Icon, fmtDate, since } from '../../components/ui.jsx';
+import { Avatar, Drawer, Field, Icon, fmtDate, since } from '../../components/ui.jsx';
+
+function CompleteRecord({ p, onClose, onSave }) {
+  const [f, setF] = useState({ name: p.name || '', dob: p.dob || '', guardian: p.guardian || '', phone: p.phone || '' });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Drawer title="Complete the record" sub={p.mrn} onClose={onClose} footer={<><button className="btn-pen" disabled={!f.name.trim() || !f.dob} onClick={() => onSave({ ...f, incomplete: !(f.dob && f.guardian.trim()) })}>Save details</button><button className="btn-line" onClick={onClose}>Later</button></>}>
+      <div className="space-y-4">
+        <Field label="Name"><input className="field" value={f.name} onChange={set('name')} /></Field>
+        <Field label="Date of birth"><input type="date" className="field" value={f.dob} onChange={set('dob')} max={new Date().toISOString().slice(0, 10)} /></Field>
+        <Field label="Guardian"><input className="field" value={f.guardian} onChange={set('guardian')} /></Field>
+        <Field label="Phone"><input className="field" inputMode="tel" value={f.phone} onChange={set('phone')} /></Field>
+      </div>
+    </Drawer>
+  );
+}
 import GrowthSpark from '../../components/GrowthSpark.jsx';
 
 /** Patient flags, worked out from the record: OpenMRS shows these as chips on the banner. */
@@ -43,6 +58,7 @@ function Menu({ items }) {
 
 export default function Banner({ p, state, user, dispatch, actions, visit }) {
   const { t } = useTranslation();
+  const [completing, setCompleting] = useState(false);
   const flags = patientFlags(p, state);
   const nid = (p.ids || []).find((x) => x.type === 'national');
   const canVisit = can(user, 'visit.manage');
@@ -68,6 +84,13 @@ export default function Banner({ p, state, user, dispatch, actions, visit }) {
           <Menu items={actions.menu} />
         </div>
       </div>
+      {p.incomplete && (
+        <div className="bg-tint-priority text-triage-priority px-4 md:px-8 py-2 text-sm flex flex-wrap items-center gap-3">
+          <span className="flex-1">Quick-registered record, still incomplete{!p.dob ? ' — date of birth missing' : ''}{!p.guardian ? ' — guardian missing' : ''}.</span>
+          {can(user, 'patient.register') && <button className="font-medium underline" onClick={() => setCompleting(true)}>Complete the record</button>}
+        </div>
+      )}
+      {completing && <CompleteRecord p={p} onClose={() => setCompleting(false)} onSave={(patch) => { dispatch({ type: 'updatePatient', id: p.id, patch }); setCompleting(false); }} />}
     </header>
   );
 }

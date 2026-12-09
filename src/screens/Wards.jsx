@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../data/store.jsx';
@@ -11,6 +12,7 @@ import { latestVitals } from './chart/Vitals.jsx';
 // The ward app: beds as a floor plan, admission requests, transfers and
 // discharge, the way OpenMRS 3's ward app works.
 export default function Wards() {
+  const { t } = useTranslation();
   const { state, dispatch, user } = useStore();
   const [wardId, setWardId] = useState(WARDS[0].id);
   const [assign, setAssign] = useState(null); // { admission, mode: 'admit' | 'move' }
@@ -26,7 +28,7 @@ export default function Wards() {
 
   return (
     <div className="pb-24">
-      <PageHead eyebrow="Inpatient" title="Wards" sub={`${occ.used} of ${occ.total} beds in use · ${requests.length} waiting for a bed`} />
+      <PageHead eyebrow="Inpatient" title={t('wards')} sub={`${occ.used} of ${occ.total} beds in use · ${requests.length} waiting for a bed`} />
       <div className="px-5 md:px-8">
         <Tabs value={wardId} onChange={setWardId} tabs={WARDS.map((w) => [w.id, w.name, occupancy(w, state.admissions).used])} />
       </div>

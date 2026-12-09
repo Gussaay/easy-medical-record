@@ -14,12 +14,13 @@ const useNow = () => { const [n, setN] = useState(Date.now()); useEffect(() => {
 function Slip({ ticket, patient, now, onAction, actionLabel }) {
   const level = ticket.triage ? effectiveLevel(ticket) : null;
   const wait = minutesWaiting(ticket, now);
-  const long = ticket.step !== 'done' && wait >= 30;
+  // Waiting escalates: amber at half an hour, red at an hour.
+  const waitTone = ticket.step === 'done' ? 'text-ink-faint' : wait >= 60 ? 'text-triage-emergency font-semibold' : wait >= 30 ? 'text-triage-priority font-medium' : 'text-ink-faint';
   return (
     <li className="slip relative card ps-4 pe-3 py-3" style={{ boxShadow: `inset 4px 0 0 ${level ? LEVEL_COLOR[level] : 'rgb(var(--rule))'}` }}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="num text-xs text-ink-faint">{ticket.no}</span>
-        {ticket.step !== 'done' && <span className={`num text-xs ${long ? 'text-triage-priority font-medium' : 'text-ink-faint'}`}>{wait} min</span>}
+        {ticket.step !== 'done' && <span className={`num text-xs ${waitTone}`}>{wait} min</span>}
       </div>
       <Link to={`/patients/${patient.id}`} className="block mt-1 font-medium hover:text-pen">{patient.name}</Link>
       <div className="text-sm text-ink-soft">{ageLabel(patient.dob)} · {ticket.reason}</div>
@@ -118,6 +119,7 @@ export default function Today() {
   return (
     <div>
       <PageHead title={`${facility.clinics[0].name}`} sub={`${dateStr} · ${waitingNow} in clinic${urgent ? ` · ${urgent} emergency` : ''}`}>
+        <Link to="/board" className="btn-line">Waiting-room board</Link>
         <Link to="/patients" className="btn-pen">{t('checkIn')}</Link>
       </PageHead>
       <div className="px-5 md:px-8 pb-24 grid gap-4 grid-cols-1 md:grid-cols-5 items-start">

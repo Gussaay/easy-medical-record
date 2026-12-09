@@ -176,5 +176,31 @@ service cloud.firestore {
       allow read: if hasRole('clinic_lead') || hasRole('facility_admin');
       allow write: if false;
     }
+
+    // Phase 2 state mirror (src/lib/production.js): one JSON document per
+    // state slice, readable and writable only by staff of that facility.
+    // (staff/{uid} above already governs profiles: read your own, writes
+    // only through an administrator.)
+    match /facilities/{facilityId}/state/{key} {
+      allow read, write: if atFacility(facilityId);
+    }
+
+    // Telemedicine visit line (src/lib/firestoreChannel.js). The clinician
+    // publishes a card for one visit; the parent opens it from the visit
+    // link on their own phone. Both sides hold an identity — staff sign in
+    // properly, the parent anonymously — and the 128-bit token in the link
+    // is the secret that names the visit, so any signed-in holder of the
+    // token may read the card and exchange line events for that visit only.
+    // The card carries the child's first name and the clinician's name,
+    // never the record; the clinical content stays in the encounter, which
+    // the rules above govern. Events are signalling and chat only.
+    match /telemed/{sessionId} {
+      allow read, create, update: if signedIn();
+      allow delete: if false;
+      match /events/{eventId} {
+        allow read, create: if signedIn();
+        allow update, delete: if false;
+      }
+    }
   }
 }

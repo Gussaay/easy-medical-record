@@ -1,8 +1,40 @@
 import React, { useEffect, useState } from 'react';
-import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { HashRouter, Routes, Route, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { StoreProvider, useStore } from './data/store.jsx';
-import Sidebar, { TopBar, BottomNav, CommandPalette } from './components/Rail.jsx';
+import Sidebar, { TopBar, BottomNav, CommandPalette, IconRail } from './components/Rail.jsx';
+import Board from './screens/Board.jsx';
+import { prodSignIn } from './lib/firestoreSync.js';
+import { setProductionMode } from './lib/production.js';
+import { Mark } from './components/Rail.jsx';
+
+/** Production mode's front door: a real sign-in, no demo roles. */
+function ProdGate() {
+  const { setProd } = useStore();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try { setProd(await prodSignIn(email.trim(), password)); }
+    catch (err) { setError(err.message || 'Sign-in failed.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="min-h-screen grid place-items-center bg-paper px-5">
+      <form onSubmit={submit} className="card p-6 w-full max-w-sm space-y-4">
+        <div className="flex items-center gap-3"><Mark /><div><div className="font-medium">Easy Medical Record</div><div className="text-xs text-ink-faint">Production sign-in</div></div></div>
+        <label className="block text-sm">Email<input type="email" required className="field mt-1" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></label>
+        <label className="block text-sm">Password<input type="password" required className="field mt-1" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
+        {error && <p role="alert" className="text-sm text-triage-emergency">{error}</p>}
+        <button className="btn-pen w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button type="button" className="btn-ghost w-full text-sm" onClick={() => { setProductionMode(false); window.location.reload(); }}>Back to the demo</button>
+      </form>
+    </div>
+  );
+}
 import Home from './screens/Home.jsx';
 import Today from './screens/Today.jsx';
 import Patients from './screens/Patients.jsx';
@@ -20,9 +52,27 @@ import Stock from './screens/Stock.jsx';
 import PatientLists from './screens/PatientLists.jsx';
 import Reports from './screens/Reports.jsx';
 
+/** Unacknowledged alerts (notifiable diseases, critical results) stay on
+ *  screen on every page until someone marks them reported. */
+function CriticalBanner() {
+  const { state, dispatch } = useStore();
+  const alerts = state.alerts.filter((a) => a.status === 'new');
+  if (!alerts.length) return null;
+  const a = alerts[0];
+  const p = state.patients.find((x) => x.id === a.patientId);
+  return (
+    <div role="alert" className="bg-triage-emergency text-white px-5 md:px-8 py-2 text-sm flex flex-wrap items-center gap-x-4 gap-y-1">
+      <span className="flex-1 min-w-[220px]"><b>{alerts.length} alert{alerts.length > 1 ? 's' : ''} need attention.</b>{' '}
+        {a.disease}{p && <> · <Link className="underline font-medium" to={`/patients/${p.id}`}>{p.name}</Link></>}
+      </span>
+      <button className="underline font-medium" onClick={() => dispatch({ type: 'alertSeen', id: a.id })}>Mark reported</button>
+    </div>
+  );
+}
+
 function Shell() {
   const { i18n, t } = useTranslation();
-  const { state } = useStore();
+  const { state, productionMode, prod } = useStore();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const loc = useLocation();
@@ -31,15 +81,19 @@ function Shell() {
   useEffect(() => { document.documentElement.classList.toggle('dark', state.theme === 'dark'); }, [state.theme]);
   useEffect(() => { const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  if (productionMode && !prod) return <ProdGate />;
   return (
     <div className="flex min-h-screen">
       <Sidebar open={menu} onClose={() => setMenu(false)} />
-      <div className="flex-1 min-w-0 pb-16 lg:pb-0">
+      <IconRail />
+      <div className="flex-1 min-w-0 pb-16 md:pb-0">
         <TopBar onMenu={() => setMenu(true)} onSearch={() => setSearch(true)} />
         <div className="bg-pen-wash/60 text-pen text-xs px-5 md:px-8 py-1.5">{t('demoNote')}</div>
+        <CriticalBanner />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/flow" element={<Today />} />
+          <Route path="/board" element={<Board />} />
           <Route path="/patients" element={<Patients />} />
           <Route path="/patients/:id" element={<PatientRecord />} />
           <Route path="/patients/:id/:tab" element={<PatientRecord />} />

@@ -7,7 +7,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+import { ICE_SERVERS } from './ice.js';
+
+const ICE = ICE_SERVERS;
 
 export function mediaError(e) {
   const n = e?.name || '';

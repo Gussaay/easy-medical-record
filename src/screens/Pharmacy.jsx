@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../data/store.jsx';
@@ -10,6 +11,7 @@ import { PageHead, NoAccess, Drawer, Tabs, Empty, Avatar, Field, since, fmtDateT
 // Dispensing: prescriptions grouped by patient, as in OpenMRS 3's
 // dispensing app. Dispensing takes stock first-to-expire first-out.
 export default function Pharmacy() {
+  const { t } = useTranslation();
   const { state, dispatch, user } = useStore();
   const [tab, setTab] = useState('active');
   const [disp, setDisp] = useState(null);
@@ -22,7 +24,7 @@ export default function Pharmacy() {
   const stockOf = (id) => state.stock.find((s) => s.id === id);
   return (
     <div className="pb-24">
-      <PageHead eyebrow="Pharmacy" title="Dispensing" sub={`${rx.filter(pick.active).length} prescriptions to dispense`}>
+      <PageHead eyebrow="Pharmacy" title={t('pharmacy')} sub={`${rx.filter(pick.active).length} prescriptions to dispense`}>
         <Link className="btn-line" to="/stock">Stock</Link>
       </PageHead>
       <div className="px-5 md:px-8">

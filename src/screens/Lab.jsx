@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../data/store.jsx';
@@ -10,6 +11,7 @@ import { flagBadge } from './chart/common.jsx';
 // The lab worklist: ordered, in progress, completed, the three tabs of
 // OpenMRS 3's laboratory app. Results go straight back to the chart.
 export default function Lab() {
+  const { t } = useTranslation();
   const { state, dispatch, user } = useStore();
   const [tab, setTab] = useState('new');
   const [entering, setEntering] = useState(null);
@@ -26,7 +28,7 @@ export default function Lab() {
 
   return (
     <div className="pb-24">
-      <PageHead eyebrow="Laboratory" title="Lab worklist" sub={`${n('new')} waiting for a sample · ${n('in_progress')} in progress`} />
+      <PageHead eyebrow="Laboratory" title={t('labWorklist')} sub={`${n('new')} waiting for a sample · ${n('in_progress')} in progress`} />
       <div className="px-5 md:px-8">
         <Tabs value={tab} onChange={setTab} tabs={[['new', 'Tests ordered', n('new')], ['in_progress', 'In progress', n('in_progress')], ['completed', 'Completed', n('completed')]]} />
         <div className="card mt-4 overflow-x-auto">

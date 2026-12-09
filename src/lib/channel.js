@@ -1,10 +1,40 @@
 // channel.js
 //
 // The signalling and messaging line between the clinician and the parent.
-// The demo uses BroadcastChannel, which joins two tabs of the same browser,
-// and falls back to an in-page bus where that is unavailable. Phase 2 swaps
-// in a Firestore transport (telemed/{session}/events, readable only by the
-// two parties), with the same open/send/close shape, so nothing else changes.
+// openChannel (below) is the demo line: BroadcastChannel, which joins two
+// tabs of the same browser, with an in-page bus where that is unavailable.
+// openVisitChannel is the real line: it rides Firestore
+// (firestoreChannel.js) so the parent joins from any phone, and falls back
+// to the demo line when Firestore cannot be reached (rules not deployed
+// yet, database not created, offline) — the visit still works in one
+// browser, and the caller is told through onFallback. Set localStorage
+// 'emr-tm-transport' to 'local' to force the demo line.
+
+import { openInternetChannel } from './firestoreChannel.js';
+
+export function openVisitChannel(name, onMessage, { onFallback } = {}) {
+  try {
+    if (localStorage.getItem('emr-tm-transport') === 'local') return openChannel(name, onMessage);
+  } catch { /* not in a browser */ }
+  const startedAt = Date.now();
+  let delivered = 0;
+  let local = null;
+  const internet = openInternetChannel(name, (m) => { delivered += 1; onMessage(m); }, {
+    onError: () => {
+      // Fall back only while the line is still young and silent: a failure
+      // at connect time means Firestore is not set up for this project.
+      if (local || delivered > 0 || Date.now() - startedAt > 8000) return;
+      internet.close();
+      local = openChannel(name, onMessage);
+      onFallback?.();
+    },
+  });
+  return {
+    get id() { return (local || internet).id; },
+    send(type, data) { (local || internet).send(type, data); },
+    close() { internet.close(); local?.close(); },
+  };
+}
 
 const local = new Map(); // in-page fallback: name -> Set of listeners
 

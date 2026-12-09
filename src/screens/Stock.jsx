@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { useStore } from '../data/store.jsx';
 import { can } from '../lib/access.js';
@@ -7,6 +8,7 @@ import { PageHead, NoAccess, Drawer, Tabs, Empty, Field, Stat, fmtDateTime } fro
 // Stock: on hand by batch, reorder levels and expiry, the core of OpenMRS's
 // stock management module. Dispensing draws it down.
 export default function Stock() {
+  const { t } = useTranslation();
   const { state, dispatch, user } = useStore();
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
@@ -17,7 +19,7 @@ export default function Stock() {
   const moves = state.dispenses.slice(0, 8);
   return (
     <div className="pb-24">
-      <PageHead eyebrow="Pharmacy" title="Stock" sub="First to expire, first out." />
+      <PageHead eyebrow="Pharmacy" title={t('stock')} sub="First to expire, first out." />
       <div className="px-5 md:px-8 grid gap-4 grid-cols-2 lg:grid-cols-4 mb-6">
         <Stat icon="box" label="Items tracked" value={rows.length} />
         <Stat icon="alert" label="At or under reorder level" value={rows.filter((r) => r.st.low).length} tone={rows.some((r) => r.st.low) ? 'amber' : ''} />

@@ -37,24 +37,24 @@ export const WARDS = [
 
 // Drugs: the formulary the order basket draws from.
 export const DRUGS = [
-  { id: 'amox-susp', name: 'Amoxicillin', form: 'Suspension 125 mg/5 mL', unit: 'mg', route: 'oral', mgPerKg: 40, dispense: 'bottle', atc: 'J01CA04' },
-  { id: 'pcm-syr', name: 'Paracetamol', form: 'Syrup 120 mg/5 mL', unit: 'mg', route: 'oral', mgPerKg: 15, dispense: 'bottle', atc: 'N02BE01' },
-  { id: 'ibu-susp', name: 'Ibuprofen', form: 'Suspension 100 mg/5 mL', unit: 'mg', route: 'oral', mgPerKg: 10, dispense: 'bottle', atc: 'M01AE01' },
+  { id: 'amox-susp', name: 'Amoxicillin', form: 'Suspension 125 mg/5 mL', unit: 'mg', route: 'oral', mgPerKg: 40, dispense: 'bottle', atc: 'J01CA04', maxDosePerKg: 50, maxDayPerKg: 100 },
+  { id: 'pcm-syr', name: 'Paracetamol', form: 'Syrup 120 mg/5 mL', unit: 'mg', route: 'oral', mgPerKg: 15, dispense: 'bottle', atc: 'N02BE01', maxDosePerKg: 15, maxDayPerKg: 60 },
+  { id: 'ibu-susp', name: 'Ibuprofen', form: 'Suspension 100 mg/5 mL', unit: 'mg', route: 'oral', mgPerKg: 10, dispense: 'bottle', atc: 'M01AE01', maxDosePerKg: 10, maxDayPerKg: 40 },
   { id: 'ors', name: 'Oral rehydration salts', form: 'Sachet, low osmolarity', unit: 'sachet', route: 'oral', dispense: 'sachet', atc: 'A07CA' },
   { id: 'zinc', name: 'Zinc sulfate', form: 'Dispersible tablet 20 mg', unit: 'mg', route: 'oral', dispense: 'tablet', atc: 'A12CB01' },
   { id: 'salb-inh', name: 'Salbutamol', form: 'Inhaler 100 mcg/puff', unit: 'puff', route: 'inhaled', dispense: 'inhaler', atc: 'R03AC02' },
   { id: 'al', name: 'Artemether-lumefantrine', form: 'Dispersible tablet 20/120 mg', unit: 'tablet', route: 'oral', dispense: 'tablet', atc: 'P01BF01' },
   { id: 'ctx', name: 'Cotrimoxazole', form: 'Suspension 240 mg/5 mL', unit: 'mg', route: 'oral', dispense: 'bottle', atc: 'J01EE01' },
-  { id: 'ceftri', name: 'Ceftriaxone', form: 'Injection 1 g vial', unit: 'mg', route: 'IV', mgPerKg: 80, dispense: 'vial', atc: 'J01DD04' },
-  { id: 'amp', name: 'Ampicillin', form: 'Injection 500 mg vial', unit: 'mg', route: 'IV', mgPerKg: 50, dispense: 'vial', atc: 'J01CA01' },
-  { id: 'genta', name: 'Gentamicin', form: 'Injection 80 mg/2 mL', unit: 'mg', route: 'IV', mgPerKg: 7.5, dispense: 'ampoule', atc: 'J01GB03' },
+  { id: 'ceftri', name: 'Ceftriaxone', form: 'Injection 1 g vial', unit: 'mg', route: 'IV', mgPerKg: 80, dispense: 'vial', atc: 'J01DD04', maxDosePerKg: 100, maxDayPerKg: 100, maxDoseMg: 2000 },
+  { id: 'amp', name: 'Ampicillin', form: 'Injection 500 mg vial', unit: 'mg', route: 'IV', mgPerKg: 50, dispense: 'vial', atc: 'J01CA01', maxDosePerKg: 100, maxDayPerKg: 300 },
+  { id: 'genta', name: 'Gentamicin', form: 'Injection 80 mg/2 mL', unit: 'mg', route: 'IV', mgPerKg: 7.5, dispense: 'ampoule', atc: 'J01GB03', maxDosePerKg: 7.5, maxDayPerKg: 7.5 },
   { id: 'rutf', name: 'RUTF', form: 'Sachet 92 g (500 kcal)', unit: 'sachet', route: 'oral', dispense: 'sachet', atc: '' },
   { id: 'f75', name: 'F-75 therapeutic milk', form: 'Sachet 102.5 g', unit: 'mL', route: 'oral', dispense: 'sachet', atc: '' },
   { id: 'vita', name: 'Vitamin A', form: 'Capsule 100,000 IU', unit: 'IU', route: 'oral', dispense: 'capsule', atc: 'A11CA01' },
-  { id: 'iron', name: 'Ferrous sulfate', form: 'Syrup 30 mg/5 mL', unit: 'mg', route: 'oral', mgPerKg: 3, dispense: 'bottle', atc: 'B03AA07' },
+  { id: 'iron', name: 'Ferrous sulfate', form: 'Syrup 30 mg/5 mL', unit: 'mg', route: 'oral', mgPerKg: 3, dispense: 'bottle', atc: 'B03AA07', maxDosePerKg: 3, maxDayPerKg: 6 },
   { id: 'folic', name: 'Folic acid', form: 'Tablet 5 mg', unit: 'mg', route: 'oral', dispense: 'tablet', atc: 'B03BB01' },
-  { id: 'hydroxyurea', name: 'Hydroxyurea', form: 'Capsule 500 mg', unit: 'mg', route: 'oral', mgPerKg: 20, dispense: 'capsule', atc: 'L01XX05' },
-  { id: 'pred', name: 'Prednisolone', form: 'Tablet 5 mg', unit: 'mg', route: 'oral', mgPerKg: 1, dispense: 'tablet', atc: 'H02AB06' },
+  { id: 'hydroxyurea', name: 'Hydroxyurea', form: 'Capsule 500 mg', unit: 'mg', route: 'oral', mgPerKg: 20, dispense: 'capsule', atc: 'L01XX05', maxDosePerKg: 20, maxDayPerKg: 35 },
+  { id: 'pred', name: 'Prednisolone', form: 'Tablet 5 mg', unit: 'mg', route: 'oral', mgPerKg: 1, dispense: 'tablet', atc: 'H02AB06', maxDosePerKg: 2, maxDayPerKg: 2, maxDoseMg: 60 },
 ];
 
 export const FREQUENCIES = [

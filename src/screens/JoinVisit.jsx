@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../data/store.jsx';
 import { linkProblem, INTAKE, intakeVisible } from '../lib/telemed.js';
-import { openChannel } from '../lib/channel.js';
+import { openVisitChannel } from '../lib/channel.js';
+import { findSessionByToken } from '../lib/firestoreChannel.js';
 import { useCall } from '../lib/useCall.js';
 import { allFields, label } from '../lib/templateEngine.js';
 import CallStage from '../components/CallStage.jsx';
@@ -25,8 +26,20 @@ export default function JoinVisit({ token: tokenProp, embedded = false }) {
   const { i18n } = useTranslation();
   const [lang, setLang] = useState(embedded ? 'en' : i18n.language === 'ar' ? 'ar' : 'en');
   const W = WORDS[lang];
-  const session = state.telemed.find((t) => t.token === token);
-  const patient = session && state.patients.find((p) => p.id === session.patientId);
+  const local = state.telemed.find((t) => t.token === token);
+  const [remote, setRemote] = useState(null);
+  const [checked, setChecked] = useState(false);
+  // A link opened on the parent's own phone is not in this browser's store:
+  // look the visit up in Firestore by its token.
+  useEffect(() => {
+    if (local) { setChecked(true); return undefined; }
+    let live = true;
+    findSessionByToken(token).then((s) => { if (live) { setRemote(s); setChecked(true); } });
+    return () => { live = false; };
+  }, [token, !!local]); // eslint-disable-line react-hooks/exhaustive-deps
+  const session = local || remote;
+  const patient = (local && state.patients.find((p) => p.id === session.patientId))
+    || (remote ? { name: remote.patientName, guardian: remote.guardianName } : undefined);
   const problem = linkProblem(session);
   const [agreed, setAgreed] = useState(false);
   const [answers, setAnswers] = useState({});
@@ -38,7 +51,7 @@ export default function JoinVisit({ token: tokenProp, embedded = false }) {
 
   useEffect(() => {
     if (!session || !agreed) return undefined;
-    ch.current = openChannel(session.id, (m) => {
+    ch.current = openVisitChannel(session.id, (m) => {
       if (m.type === 'chat') setMessages((l) => [...l, m.data]);
       else if (m.type === 'hello') { ch.current.send('here', { name: parentName }); }
       else if (m.type === 'end') { call.hangup(false); setEnded(true); }
@@ -64,6 +77,7 @@ export default function JoinVisit({ token: tokenProp, embedded = false }) {
     </div>
   );
 
+  if (!session && !checked) return shell(<p className="text-ink-soft py-10">{lang === 'ar' ? 'جارٍ التحقق من الرابط…' : 'Checking the link…'}</p>);
   if (problem) return shell(<p className="text-ink-soft py-10">{problem}</p>);
   if (ended) return shell(<p className="text-lg py-10">{W.ended}</p>);
   if (!agreed) return shell(

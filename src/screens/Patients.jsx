@@ -12,15 +12,20 @@ const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, '');
 function Register({ onDone, onCancel, patients }) {
   const { t } = useTranslation();
   const [f, setF] = useState({ name: '', sex: 'female', dob: '', guardian: '', phone: '', allergies: '', nationalId: '' });
+  const [quick, setQuick] = useState(false);
   const [override, setOverride] = useState(false);
   const ids = f.nationalId ? [{ type: 'national', value: f.nationalId.trim() }] : [];
   const dups = f.name.length > 3 ? findDuplicates({ name: f.name, dob: f.dob, phone: f.phone, ids }, patients) : [];
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <form className="mx-5 md:mx-8 mb-6 border border-rule bg-paper-sheet rounded-slip p-5 grid gap-4 md:grid-cols-3"
-      onSubmit={(e) => { e.preventDefault(); if (dups.length && !override) return; const { nationalId, ...rest } = f; onDone({ ...rest, ids, allergies: f.allergies ? f.allergies.split(',').map((a) => a.trim()).filter(Boolean) : [] }); }}>
+      onSubmit={(e) => { e.preventDefault(); if (dups.length && !override) return; const { nationalId, ...rest } = f; onDone({ ...rest, ids, incomplete: quick && (!f.dob || !f.guardian), allergies: f.allergies ? f.allergies.split(',').map((a) => a.trim()).filter(Boolean) : [] }); }}>
+      <label className="md:col-span-3 flex items-center gap-2 text-sm border border-dashed border-rule rounded-slip px-3 py-2 cursor-pointer">
+        <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--pen))]" checked={quick} onChange={(e) => setQuick(e.target.checked)} />
+        <span><b>Quick registration</b> — name and phone now, the rest at the desk later. The record is marked incomplete until it is finished.</span>
+      </label>
       <label className="text-sm md:col-span-2">{t('name')}<input required className="field mt-1" value={f.name} onChange={set('name')} /></label>
-      <label className="text-sm">Date of birth<input required type="date" className="field mt-1" value={f.dob} onChange={set('dob')} max={new Date().toISOString().slice(0, 10)} /></label>
+      <label className="text-sm">Date of birth<input required={!quick} type="date" className="field mt-1" value={f.dob} onChange={set('dob')} max={new Date().toISOString().slice(0, 10)} /></label>
       <fieldset className="text-sm"><legend>{t('sex')}</legend>
         <div className="mt-1 flex gap-2">{['female', 'male'].map((s) => <label key={s} className="flex items-center gap-2 h-10"><input type="radio" name="sex" checked={f.sex === s} onChange={() => setF({ ...f, sex: s })} />{t(s)}</label>)}</div>
       </fieldset>
@@ -81,7 +86,7 @@ export default function Patients() {
             {rows.map((p) => (
               <tr key={p.id} >
                 <td className="px-4 py-3"><Link to={`/patients/${p.id}`} className="flex items-center gap-3"><Avatar name={p.name} size={34} /><span><span className="font-medium hover:text-pen">{p.name}</span>
-                  {p.allergies?.length > 0 && <span className="ms-2 badge-red">Allergy</span>}<span className="block text-xs text-ink-faint md:hidden num">{p.mrn}</span></span></Link></td>
+                  {p.allergies?.length > 0 && <span className="ms-2 badge-red">Allergy</span>}{p.incomplete && <span className="ms-2 badge-amber">Incomplete</span>}<span className="block text-xs text-ink-faint md:hidden num">{p.mrn}</span></span></Link></td>
                 <td className="px-4 py-3 num text-ink-soft hidden md:table-cell">{p.mrn}</td>
                 <td className="px-4 py-3 num">{ageLabel(p.dob)} <span className="text-ink-faint">{t(p.sex)}</span></td>
                 <td className="px-4 py-3 text-ink-soft hidden lg:table-cell">{p.guardian}</td>

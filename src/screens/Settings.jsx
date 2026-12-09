@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../data/store.jsx';
@@ -7,6 +8,8 @@ import { PageHead, Tabs, Empty, Avatar, Field, Icon, Drawer, fmtDateTime } from 
 import VisitForm from '../components/VisitForm.jsx';
 import ped from '../templates/pediatrics.v1.json';
 import { LOCATIONS, LAB_TESTS, DRUGS, CONDITIONS, WARDS, PROGRAMS, VISIT_TYPES } from '../demo/catalog.js';
+import { prodSignOut } from '../lib/firestoreSync.js';
+import { setProductionMode } from '../lib/production.js';
 
 const GROUPS = [
   ['Patients', ['patient.register', 'patient.readNames', 'patient.merge']],
@@ -32,6 +35,7 @@ function concepts() {
 }
 
 export default function Settings() {
+  const { t } = useTranslation();
   const { tab: tabParam } = useParams();
   const nav = useNavigate();
   const { state, dispatch, staff, user } = useStore();
@@ -39,7 +43,7 @@ export default function Settings() {
   const who = Object.fromEntries(staff.map((s) => [s.uid, s.name]));
   return (
     <div className="pb-24">
-      <PageHead eyebrow="System" title="Administration" sub="How the clinic is set up: who can do what, what is recorded, and where.">
+      <PageHead eyebrow="System" title={t('settings')} sub="How the clinic is set up: who can do what, what is recorded, and where.">
         <button className="btn-line" onClick={() => dispatch({ type: 'reset' })}>Reset demo data</button>
       </PageHead>
       <div className="px-5 md:px-8">
@@ -60,7 +64,7 @@ export default function Settings() {
             )}
           </section>
         )}
-        {tab === 'system' && <System state={state} />}
+        {tab === 'system' && <System state={state} dispatch={dispatch} />}
       </div>
     </div>
   );
@@ -204,12 +208,44 @@ function Providers({ staff }) {
   );
 }
 
-function System({ state }) {
+function System({ state, dispatch }) {
   const size = new Blob([JSON.stringify(state)]).size;
+  const [fname, setFname] = useState(state.facilityName || '');
+  const [fee, setFee] = useState(state.visitFee || 0);
+  const { prod, productionMode, setProd } = useStore();
   const rows = [
     ['App version', '0.2.0 (demo)'], ['Database', 'Cloud Firestore, me-central1 (Middle East), offline cache on'], ['Hosting', 'easy-medical-records.web.app'],
     ['Languages', 'English, Arabic (right to left)'], ['Template', `${label(ped.title, 'en')} v${ped.version}`], ['Coding systems', 'ICD-10, LOINC, ATC'],
     ['Demo data in this browser', `${(size / 1024).toFixed(0)} KB · ${state.patients.length} patients · ${state.orders.length} orders · ${state.results.length} results`],
   ];
-  return <section className="card max-w-3xl"><table className="tbl"><tbody>{rows.map(([k, v]) => <tr key={k}><td className="text-ink-soft w-1/3">{k}</td><td>{v}</td></tr>)}</tbody></table></section>;
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <section className="card p-5">
+        <h2 className="card-title mb-3">Clinic branding and billing</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Clinic name (shown in the sidebar and on printed papers)"><input className="field" value={fname} onChange={(e) => setFname(e.target.value)} placeholder="Al Amal Children’s Clinic" /></Field>
+          <Field label="Visit fee (0 = billing off)"><input type="number" min="0" className="field num" value={fee} onChange={(e) => setFee(e.target.value)} /></Field>
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button className="btn-pen" onClick={() => { dispatch({ type: 'setFacilityName', name: fname.trim() }); dispatch({ type: 'setVisitFee', fee }); }}>Save</button>
+          <span className="text-sm text-ink-faint self-center">A signed visit raises the fee as a charge; see Reports → Takings for the day’s total and receipts.</span>
+        </div>
+      </section>
+      <section className="card p-5">
+        <h2 className="card-title mb-2">Production mode (real data)</h2>
+        <p className="text-sm text-ink-soft">Demo mode keeps made-up patients in this browser. Production mode signs staff in with Firebase Auth and mirrors the clinic’s data to Firestore, so it is backed up and shared between devices. Turning it on needs the one-time Firebase setup (Authentication → Email/Password and Anonymous on, Firestore created, these rules deployed) — then each person needs an Auth account and a matching staff profile document.</p>
+        {productionMode ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span className="badge-green">Production on</span>
+            {prod ? <span className="text-sm">Signed in as {prod.user.name} · {prod.user.roles.join(', ')}</span> : <span className="text-sm text-ink-soft">Not signed in — the sign-in screen shows at startup.</span>}
+            {prod && <button className="btn-line btn-sm" onClick={async () => { await prodSignOut(); setProd(null); }}>Sign out</button>}
+            <button className="btn-ghost btn-sm" onClick={() => { setProductionMode(false); window.location.reload(); }}>Back to demo mode</button>
+          </div>
+        ) : (
+          <button className="btn-pen mt-3" onClick={() => { setProductionMode(true); window.location.reload(); }}>Turn on production mode</button>
+        )}
+      </section>
+      <section className="card"><table className="tbl"><tbody>{rows.map(([k, v]) => <tr key={k}><td className="text-ink-soft w-1/3">{k}</td><td>{v}</td></tr>)}</tbody></table></section>
+    </div>
+  );
 }

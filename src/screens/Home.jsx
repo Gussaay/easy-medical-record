@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useStore } from '../data/store.jsx';
 import { can } from '../lib/access.js';
 import { ageLabel } from '../lib/growth.js';
@@ -25,7 +26,9 @@ function Tile({ to, icon, label, value, hint, tone }) {
 }
 
 export default function Home() {
+  const { t, i18n } = useTranslation();
   const { state, user } = useStore();
+  const [showAllVisits, setShowAllVisits] = useState(false);
   const names = can(user, 'patient.readNames');
   const byId = useMemo(() => Object.fromEntries(state.patients.map((p) => [p.id, p])), [state.patients]);
   const active = state.visits.filter((v) => !v.end && byId[v.patientId]).sort((a, b) => b.start - a.start);
@@ -39,13 +42,13 @@ export default function Home() {
   const appts = [...state.appointments].sort((a, b) => a.at - b.at);
   const alerts = state.alerts.filter((a) => a.status === 'new');
   const hour = new Date().getHours();
-  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const hello = t(hour < 12 ? 'goodMorning' : hour < 17 ? 'goodAfternoon' : 'goodEvening');
   const loc = LOCATIONS.find((l) => l.id === state.locationId);
   const ticketOf = (pid) => inClinic.find((x) => x.patientId === pid);
 
   return (
     <div className="pb-24">
-      <PageHead eyebrow={`${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${loc?.name}`} title={`${hello}, ${user.name.replace(/^Dr\. /, 'Dr. ').split(' ').slice(0, 2).join(' ')}`}>
+      <PageHead eyebrow={`${new Date().toLocaleDateString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${loc?.name}`} title={`${hello}, ${user.name.replace(/^Dr\. /, 'Dr. ').split(' ').slice(0, 2).join(' ')}`}>
         {can(user, 'patient.register') && <Link className="btn-pen" to="/patients?new=1"><Icon name="plus" className="h-4 w-4" />Register patient</Link>}
         {names && <Link className="btn-line" to="/flow">Open clinic flow</Link>}
       </PageHead>
@@ -60,13 +63,13 @@ export default function Home() {
       </div>
 
       <div className="px-5 md:px-8 mt-6 grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card title="Active visits" icon="activity" pad={false} action={<span className="text-sm text-ink-faint num">{active.length}</span>}>
+        <Card title="Active visits" icon="activity" pad={false} action={<span className="flex items-center gap-3"><span className="text-sm text-ink-faint num">{active.length}</span>{active.length > 12 && <button className="text-sm link" onClick={() => setShowAllVisits((s) => !s)}>{showAllVisits ? 'Show less' : 'View all'}</button>}</span>}>
           {!names ? <Empty icon="shield">Your role sees totals only.</Empty> : !active.length ? <Empty icon="activity" title="No open visits">Visits open at check-in or when a clinician starts one.</Empty> : (
             <div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th>Patient</th><th className="hidden md:table-cell">Visit</th><th className="hidden sm:table-cell">Where</th><th>Started</th><th className="hidden md:table-cell">Status</th></tr></thead>
                 <tbody>
-                  {active.slice(0, 12).map((v) => {
+                  {active.slice(0, showAllVisits ? undefined : 12).map((v) => {
                     const p = byId[v.patientId], tk = ticketOf(v.patientId);
                     return (
                       <tr key={v.id}>

@@ -6,7 +6,9 @@
 // screens do not change. Every action also appends to an audit list, the way
 // the audit Cloud Function will.
 
-import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { isProductionMode } from '../lib/production.js';
+import { pushClinicState, subscribeClinicState, watchProdAuth } from '../lib/firestoreSync.js';
 import { PATIENTS, ENCOUNTERS, TICKETS, APPOINTMENTS, STAFF, FACILITY, VISITS, VITALS, CONDITIONS_SEED, ORDERS, RESULTS, ADMISSIONS, ENROLLMENTS, NOTES, LISTS, STOCK } from '../demo/seed.js';
 import { takeFromBatches, drugById, testById, resultFlags } from '../lib/orders.js';
 import { nextStep, effectiveLevel } from '../lib/triage.js';
@@ -22,7 +24,7 @@ const ALLERGY_DETAILS = {
   p4: [{ allergen: 'Peanut', category: 'food', severity: 'moderate', reactions: ['Rash', 'Swelling'] }],
   p11: [{ allergen: 'Sulfa', category: 'drug', severity: 'mild', reactions: ['Rash'] }],
 };
-const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd' };
+const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd', facilityName: '', visitFee: 0, charges: [] };
 const fresh = () => ({
   ...EMPTY,
   patients: PATIENTS.map((p) => ({ ...p, allergyDetails: ALLERGY_DETAILS[p.id] || [] })),
@@ -46,6 +48,9 @@ function reducer(s, a) {
     case 'reset': return { ...fresh(), userId: s.userId, lang: s.lang, theme: s.theme };
     case 'proposeTemplate': return { ...s, audit: log(s, `proposed template ${a.id} v${a.version}`, a.id) };
     case 'setTheme': return { ...s, theme: a.theme };
+    case 'setFacilityName': return { ...s, facilityName: a.name };
+    case 'setVisitFee': return { ...s, visitFee: Math.max(0, Number(a.fee) || 0) };
+    case 'voidCharge': return { ...s, charges: s.charges.map((c) => (c.id === a.id ? { ...c, voided: true } : c)), audit: log(s, 'voided a charge', a.id) };
     case 'setLocation': return { ...s, locationId: a.locationId };
 
     // Visits
@@ -157,6 +162,7 @@ function reducer(s, a) {
       const p = { ...a.patient, id: `p${Date.now()}`, mrn: makeMrn(n), facilityId: FACILITY.id, growth: [], allergies: a.patient.allergies || [], allergyDetails: (a.patient.allergies || []).map((n) => ({ allergen: n, category: 'drug', severity: 'unknown', reactions: [] })), problems: [], vaccines: {}, ids: a.patient.ids || [] };
       return { ...s, patients: [p, ...s.patients], audit: log(s, 'registered patient', p.id), lastCreated: p.id };
     }
+    case 'updatePatient': return { ...s, patients: s.patients.map((x) => (x.id === a.id ? { ...x, ...a.patch } : x)), audit: log(s, 'updated registration details', a.id) };
     case 'checkIn': {
       const no = `A-${String(s.tickets.length + 6).padStart(3, '0')}`;
       const t = { id: `t${Date.now()}`, no, patientId: a.patientId, step: 'triage', arrivedAt: Date.now(), stepSince: Date.now(), triage: null, reason: a.reason || '' };
@@ -185,7 +191,10 @@ function reducer(s, a) {
       const alerts = notifiableHits(ped, a.values).map((n) => ({ id: `al${Date.now()}${n.option}`, at: Date.now(), patientId: a.patientId, encounterId: e.id, disease: n.label.en, by: user?.name, status: 'new' }));
       let audit = log(s, 'signed visit', a.patientId);
       if (alerts.length) audit = log({ ...s, audit }, `notified ${alerts.map((x) => x.disease).join(', ')}`, a.patientId);
-      return { ...s, patients, tickets, encounters: [e, ...s.encounters], obs: [...s.obs, ...obs], alerts: [...alerts, ...s.alerts], audit };
+      // Simple billing: a signed visit raises the facility's visit fee as a
+      // charge (Settings → System sets it; 0 means billing is off).
+      const charges = s.visitFee > 0 ? [{ id: `ch${Date.now()}`, patientId: a.patientId, encounterId: e.id, at: Date.now(), label: 'Visit fee', amount: s.visitFee, by: user?.name }, ...(s.charges || [])] : s.charges;
+      return { ...s, patients, tickets, encounters: [e, ...s.encounters], obs: [...s.obs, ...obs], alerts: [...alerts, ...s.alerts], charges, audit };
     }
     case 'book': {
       const ap = { id: `a${Date.now()}`, status: 'booked', ...a.appointment };
@@ -223,8 +232,31 @@ export function StoreProvider({ children }) {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
-  const user = useMemo(() => STAFF.find((u) => u.uid === state.userId) || STAFF[0], [state.userId]);
-  const value = useMemo(() => ({ state, dispatch, user, staff: STAFF, facility: FACILITY }), [state, user]);
+
+  // Phase 2 (lib/production.js + lib/firestoreSync.js): in production mode
+  // the signed-in staff profile replaces the demo role switcher, local
+  // changes mirror up to Firestore, and other devices' changes merge in.
+  const [prod, setProd] = useState(null);
+  const productionMode = isProductionMode();
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const fromCloud = useRef(false);
+  useEffect(() => (productionMode ? watchProdAuth((p) => setProd(p)) : undefined), [productionMode]);
+  useEffect(() => {
+    if (!prod) return undefined;
+    return subscribeClinicState(prod.facilityId, (remote) => {
+      fromCloud.current = true;
+      dispatch({ type: 'sync', state: { ...stateRef.current, ...remote } });
+    });
+  }, [prod]);
+  useEffect(() => {
+    if (!prod) return;
+    if (fromCloud.current) { fromCloud.current = false; return; }
+    pushClinicState(prod.facilityId, state);
+  }, [state, prod]);
+
+  const user = useMemo(() => prod?.user || STAFF.find((u) => u.uid === state.userId) || STAFF[0], [state.userId, prod]);
+  const value = useMemo(() => ({ state, dispatch, user, staff: STAFF, facility: { ...FACILITY, name: state.facilityName || FACILITY.name }, prod, setProd, productionMode }), [state, user, prod, productionMode]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

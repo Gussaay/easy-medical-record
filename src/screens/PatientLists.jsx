@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../data/store.jsx';
@@ -5,9 +6,41 @@ import { can } from '../lib/access.js';
 import { ageLabel } from '../lib/growth.js';
 import { PageHead, NoAccess, Drawer, Empty, Avatar, Field, Icon, Tabs } from '../components/ui.jsx';
 import { patientFlags } from './chart/Banner.jsx';
+import { immunizationStatus } from '../lib/immunization.js';
+import { fmtDate } from '../components/ui.jsx';
+
+// Recall: who needs a nudge today — vaccines due or overdue, a follow-up
+// that has passed, an appointment in the next day — with a one-tap
+// WhatsApp message to the guardian.
+export function recallRows(state, now = Date.now()) {
+  const rows = [];
+  for (const p of state.patients) {
+    if (p.mergedInto) continue;
+    const first = p.name.split(' ')[0];
+    const due = immunizationStatus(p, state.encounters, now).filter((s) => s.status !== 'upcoming');
+    if (due.length) rows.push({ p, kind: 'Vaccines due', detail: due.map((s) => `${s.label} (${s.status})`).join(', '), msg: `Hello, this is the clinic. ${first} is due for: ${due.map((s) => s.label).join(', ')}. Please bring the vaccination card and visit us soon.` });
+    const encs = state.encounters.filter((e) => e.patientId === p.id).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const last = encs.at(-1);
+    const days = Number(last?.values?.follow_up_days);
+    if (last && days > 0) {
+      const dueAt = new Date(last.date).getTime() + days * 864e5;
+      if (now > dueAt) rows.push({ p, kind: 'Follow-up due', detail: `Was due ${fmtDate(dueAt)} after the ${last.date} visit`, msg: `Hello, this is the clinic. ${first} was due for a follow-up visit on ${fmtDate(dueAt)}. Please book or visit us soon.` });
+    }
+    for (const a of state.appointments.filter((x) => x.patientId === p.id && x.status === 'booked' && x.at > now && x.at < now + 864e5)) {
+      rows.push({ p, kind: 'Appointment tomorrow', detail: `${fmtDate(a.at)} · ${a.reason}`, msg: `Hello, this is the clinic. Reminder: ${first} has an appointment on ${fmtDate(a.at)} (${a.reason}). Please arrive a little early.` });
+    }
+  }
+  return rows;
+}
+
+export const waLink = (phone, msg) => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}` : null;
+};
 
 // Patient lists: named groups of patients a team follows, private or shared.
 export default function PatientLists() {
+  const { t } = useTranslation();
   const { id } = useParams();
   const nav = useNavigate();
   const { state, dispatch, user } = useStore();
@@ -55,10 +88,33 @@ export default function PatientLists() {
 
   return (
     <div className="pb-24">
-      <PageHead eyebrow="Insight" title="Patient lists" sub="Groups of patients your team follows.">
+      <PageHead eyebrow="Insight" title={t('lists')} sub="Groups of patients your team follows.">
         <button className="btn-pen" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />New list</button>
       </PageHead>
       <div className="px-5 md:px-8">
+        {(() => {
+          const rows = recallRows(state);
+          if (!rows.length) return null;
+          return (
+            <section className="card mb-6" aria-label="Recall">
+              <div className="card-head"><h2 className="card-title">Recall — who to contact today</h2><span className="badge-amber">{rows.length}</span></div>
+              <ul className="divide-y divide-rule">
+                {rows.slice(0, 12).map((r, i) => {
+                  const wa = waLink(r.p.phone, r.msg);
+                  return (
+                    <li key={i} className="px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span className="badge-gray">{r.kind}</span>
+                      <Link to={`/patients/${r.p.id}`} className="font-medium hover:text-pen">{r.p.name}</Link>
+                      <span className="text-sm text-ink-soft flex-1 min-w-[200px]">{r.detail}</span>
+                      {wa ? <a className="btn-line btn-sm" href={wa} target="_blank" rel="noreferrer">WhatsApp {r.p.guardian?.split(' (')[0] || 'guardian'}</a> : <span className="text-xs text-ink-faint">No phone on record</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+              {rows.length > 12 && <p className="px-5 py-2 text-xs text-ink-faint">Showing the first 12 of {rows.length}.</p>}
+            </section>
+          );
+        })()}
         <Tabs value={tab} onChange={setTab} tabs={[['all', 'All', visible.length], ['mine', 'Mine', visible.filter((l) => l.owner === user.uid).length], ['shared', 'Shared', visible.filter((l) => l.shared).length]]} />
         {!shown.length ? <div className="card mt-4"><Empty icon="list" title="No lists yet" /></div> : (
           <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

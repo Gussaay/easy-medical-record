@@ -63,8 +63,16 @@
 .slidein { animation: slidein .2s ease-out both; }
 [dir='rtl'] .slidein { animation-name: rise; }
 
+@media screen {
+  #print-sheet { display: none; }
+}
+
 @media print {
   body * { visibility: hidden; }
   #patient-card, #patient-card * { visibility: visible; }
   #patient-card { position: fixed; top: 0; left: 0; width: 85.6mm; }
+  #print-sheet, #print-sheet * { visibility: visible; }
+  #print-sheet { position: absolute; top: 0; left: 0; width: 100%; padding: 10mm; color: #000; font-size: 13px; }
+  #print-sheet table { width: 100%; border-collapse: collapse; }
+  #print-sheet td, #print-sheet th { border-bottom: 0.5pt solid #bbb; padding: 3pt 4pt; text-align: start; }
 }

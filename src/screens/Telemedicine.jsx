@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../data/store.jsx';
@@ -8,6 +9,7 @@ import { PageHead, NoAccess } from '../components/ui.jsx';
 const when = (ms) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function Telemedicine() {
+  const { t } = useTranslation();
   const { state, dispatch, user } = useStore();
   const nav = useNavigate();
   const [patientId, setPatientId] = useState(state.patients[0]?.id);
@@ -17,7 +19,7 @@ export default function Telemedicine() {
   const canStart = can(user, 'note.write');
   return (
     <div className="pb-24">
-      <PageHead title="Telemedicine" sub="Make a private link for one patient. The parent joins from their phone by text, voice or video, with no app to install." />
+      <PageHead title={t('telemedicine')} sub="Make a private link for one patient. The parent joins from their phone by text, voice or video, with no app to install." />
       {canStart ? (
         <form className="mx-5 md:mx-8 mb-6 border border-rule bg-paper-sheet rounded-slip p-5 flex flex-wrap items-end gap-4"
           onSubmit={(e) => { e.preventDefault(); dispatch({ type: 'teleCreate', patientId, mode }); }}>

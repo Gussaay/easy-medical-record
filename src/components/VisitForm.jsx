@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isVisible, rangeStatus, normalRange, missingRequired, raisedFlags, computeAll, label } from '../lib/templateEngine.js';
 import { weightForAgeZ, wfaBand } from '../lib/growth.js';
@@ -69,7 +69,25 @@ function Field({ f, value, onChange, ctx, lang, computed }) {
 export default function VisitForm({ template, patient, ctx, initial, onSign, canSign, values: controlled, onValues, signLabel, highlight = {}, getChecks }) {
   const { i18n, t } = useTranslation();
   const lang = i18n.language;
-  const [own, setOwn] = useState(initial || {});
+  // An unsigned visit survives a closed app or a flat battery: the draft is
+  // kept on this device per patient and picked up again, and cleared when
+  // the visit is signed. (Uncontrolled use only; telemedicine passes its
+  // own values in.)
+  const draftKey = !controlled && patient?.id ? `emr-visit-draft:${patient.id}:${template.id || 'visit'}` : null;
+  const [restored, setRestored] = useState(false);
+  const [own, setOwn] = useState(() => {
+    if (initial && Object.keys(initial).length) return initial;
+    if (draftKey) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(draftKey));
+        if (saved && Object.keys(saved).length) { setTimeout(() => setRestored(true), 0); return saved; }
+      } catch { /* no draft */ }
+    }
+    return initial || {};
+  });
+  useEffect(() => {
+    if (draftKey) { try { localStorage.setItem(draftKey, JSON.stringify(own)); } catch { /* storage full */ } }
+  }, [own, draftKey]);
   const values = controlled || own;
   const setValues = (fn) => { const next = typeof fn === 'function' ? fn(values) : fn; if (onValues) onValues(next); else setOwn(next); };
   const [tried, setTried] = useState(false);
@@ -92,7 +110,13 @@ export default function VisitForm({ template, patient, ctx, initial, onSign, can
           })}
         </ol>
       </nav>
-      <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!missing.length && !blocking.length) onSign(all, flags.map((f) => f.id)); }}>
+      {restored && (
+        <p role="status" className="mb-4 text-sm rounded-lg bg-pen-wash text-pen px-4 py-3 flex flex-wrap items-center gap-3">
+          <span className="flex-1">Picked up your unsaved draft of this visit from this device.</span>
+          <button type="button" className="font-medium underline" onClick={() => { try { localStorage.removeItem(draftKey); } catch { /* noop */ } setOwn({}); setRestored(false); }}>Discard the draft</button>
+        </p>
+      )}
+      <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!missing.length && !blocking.length) { if (draftKey) { try { localStorage.removeItem(draftKey); } catch { /* noop */ } } onSign(all, flags.map((f) => f.id)); } }}>
         {flags.length > 0 && (
           <div role="status" className="mb-4 border-s-4 card px-4 py-3" style={{ borderInlineStartColor: LEVEL_COLOR[flags[0].level] }}>
             {flags.map((f) => <p key={f.id} className="text-sm" style={{ color: LEVEL_COLOR[f.level] }}><span className="font-medium">{t(f.level)}:</span> {label(f.label, lang)}</p>)}

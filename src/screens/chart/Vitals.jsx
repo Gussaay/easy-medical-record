@@ -4,6 +4,8 @@ import { weightForAgeZ, wfaBand, ageInMonths } from '../../lib/growth.js';
 import { can } from '../../lib/access.js';
 import { Card, Drawer, Empty, Icon, fmtDateTime } from '../../components/ui.jsx';
 import GrowthSpark from '../../components/GrowthSpark.jsx';
+import GrowthChart from '../../components/GrowthChart.jsx';
+import { vitalScore, SCORE_TEXT } from '../../lib/pews.js';
 import ped from '../../templates/pediatrics.v1.json';
 import { SectionHead } from './common.jsx';
 
@@ -88,6 +90,14 @@ export default function VitalsTab({ p, state, user, dispatch }) {
         {can(user, 'vitals.write') && <button className="btn-pen" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" />Record vitals</button>}
       </SectionHead>
       <VitalTiles p={p} list={list} />
+      {(() => {
+        const last = latestVitals(list);
+        const flat = Object.fromEntries(Object.entries(last).map(([k, x]) => [k, x.value]));
+        const s = vitalScore(flat, ctx.ageMonths);
+        if (!s) return null;
+        const tone = s.level === 'urgent' ? 'bg-tint-emergency text-triage-emergency' : s.level === 'watch' ? 'bg-tint-priority text-triage-priority' : 'bg-tint-routine text-triage-routine';
+        return <p className={`mt-4 text-sm px-3 py-2 rounded-slip ${tone}`}>Early warning score <b className="num">{s.score}</b> from the latest vitals — {SCORE_TEXT[s.level]}</p>;
+      })()}
       <div className="grid gap-6 mt-6 xl:grid-cols-[1fr_300px]">
         <Card title="History" pad={false}>
           {!list.length ? <Empty icon="activity" title="No vitals yet" /> : (
@@ -106,8 +116,9 @@ export default function VitalsTab({ p, state, user, dispatch }) {
             </div>
           )}
         </Card>
-        <Card title="Weight for age"><GrowthSpark patient={p} width={260} height={120} /><p className="text-xs text-ink-faint mt-3">Shaded band is −2 to +2 z. Demo growth tables: replace with official WHO tables before clinical use.</p></Card>
+        <Card title="Weight for age"><GrowthSpark patient={p} width={260} height={120} /><p className="text-xs text-ink-faint mt-3">Shaded band is −2 to +2 z on the official WHO 2006 chart.</p></Card>
       </div>
+      <Card title="Growth charts" pad={false} className="mt-6"><GrowthChart patient={p} vitals={list} /></Card>
       {open && <RecordVitals p={p} onClose={() => setOpen(false)} onSave={(vitals) => { dispatch({ type: 'recordVitals', patientId: p.id, vitals }); setOpen(false); }} />}
     </div>
   );

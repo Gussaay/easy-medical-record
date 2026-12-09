@@ -5,6 +5,7 @@ import { suggestDose, dosesInCourse, orderLine, isActive, validateDrugOrder, dru
 import { drugAllergyConflict, duplicateOrder } from '../../lib/cds.js';
 import { Card, Drawer, Empty, Icon, Field, Tabs, fmtDate, fmtDateTime } from '../../components/ui.jsx';
 import { SectionHead, flagBadge } from './common.jsx';
+import PrintSheet, { printSheet } from '../../components/PrintSheet.jsx';
 
 const lastWeight = (p) => p.growth?.at(-1)?.weight;
 
@@ -29,7 +30,8 @@ function DrugForm({ p, onAdd, onCancel }) {
       </div>
     );
   }
-  const problems = validateDrugOrder(o);
+  const problems = validateDrugOrder(o, w);
+  const doseProblems = problems.filter((x) => x.includes('above the'));
   const qty = dosesInCourse(o.frequency, o.durationDays);
   const clash = drugAllergyConflict(p, drug.name);
   const set = (k) => (e) => setO({ ...o, [k]: e.target.value });
@@ -37,6 +39,7 @@ function DrugForm({ p, onAdd, onCancel }) {
     <div className="space-y-4">
       <div className="rounded-lg bg-paper-raised border border-rule px-4 py-3"><div className="font-medium">{drug.name}</div><div className="text-sm text-ink-soft">{drug.form} · ATC {drug.atc || '—'}</div></div>
       {clash && <p role="alert" className="rounded-lg bg-tint-emergency text-triage-emergency text-sm px-4 py-3">This child is allergic to {clash}. {drug.name} belongs to that class. Pick another drug unless you are sure it is safe.</p>}
+      {doseProblems.length > 0 && <div role="alert" className="rounded-lg bg-tint-emergency text-triage-emergency text-sm px-4 py-3">{doseProblems.map((x) => <p key={x}>{x} Change the dose to add this order.</p>)}</div>}
       <div className="grid grid-cols-2 gap-4">
         <Field label="Dose" hint={drug.mgPerKg && w ? `${drug.mgPerKg} ${drug.unit}/kg at ${w} kg = ${suggestDose(drug, w)} ${drug.unit}` : undefined}><input type="number" className="field num" value={o.dose} onChange={set('dose')} /></Field>
         <Field label="Unit"><input className="field" value={o.unit} onChange={set('unit')} /></Field>
@@ -116,6 +119,7 @@ const FUL = { new: ['badge-amber', 'Waiting'], in_progress: ['badge-pen', 'In pr
 
 export function MedicationsTab({ p, state, user, dispatch, openBasket }) {
   const [tab, setTab] = useState('active');
+  const [rxSheet, setRxSheet] = useState(null);
   const [stopping, setStopping] = useState(null);
   const [reason, setReason] = useState('');
   const all = state.orders.filter((o) => o.patientId === p.id && o.kind === 'drug').sort((a, b) => b.at - a.at);
@@ -125,8 +129,19 @@ export function MedicationsTab({ p, state, user, dispatch, openBasket }) {
   return (
     <div>
       <SectionHead title="Medications" sub="Drug orders. Weight-based doses use the last weight recorded.">
+        {act.length > 0 && <button className="btn-line" onClick={() => { setRxSheet([...act]); printSheet(); }}>Print prescription</button>}
         {write && <button className="btn-pen" onClick={() => openBasket('drug')}><Icon name="plus" className="h-4 w-4" />Add drug order</button>}
       </SectionHead>
+      {rxSheet && (
+        <PrintSheet title="Prescription" patient={p} sub={lastWeight(p) ? `Weight ${lastWeight(p)} kg` : ''}>
+          <table><tbody>
+            {rxSheet.map((o) => (
+              <tr key={o.id}><td><b>{orderLine(o)}</b>{o.instructions ? <div>{o.instructions}</div> : null}<div style={{ fontSize: '11px' }}>{drugById(o.drugId)?.form} · {o.by}</div></td></tr>
+            ))}
+          </tbody></table>
+          {p.allergies?.length > 0 && <p style={{ marginTop: '8pt' }}><b>Allergies:</b> {p.allergies.join(', ')}</p>}
+        </PrintSheet>
+      )}
       <Card pad={false}>
         <Tabs className="px-3" value={tab} onChange={setTab} tabs={[['active', 'Active', act.length], ['past', 'Past', all.length - act.length]]} />
         {!list.length ? <Empty icon="pill" title={tab === 'active' ? 'No active medications' : 'No past medications'} /> : (
@@ -152,6 +167,7 @@ export function MedicationsTab({ p, state, user, dispatch, openBasket }) {
 
 export function ResultsTab({ p, state, user, openBasket }) {
   const [tab, setTab] = useState('results');
+  const [resSheet, setResSheet] = useState(null);
   const results = state.results.filter((r) => r.patientId === p.id).sort((a, b) => b.at - a.at);
   const orders = state.orders.filter((o) => o.patientId === p.id && o.kind === 'lab').sort((a, b) => b.at - a.at);
   const open = orders.filter((o) => ['new', 'in_progress'].includes(o.fulfillment));
@@ -164,8 +180,26 @@ export function ResultsTab({ p, state, user, openBasket }) {
   return (
     <div>
       <SectionHead title="Lab orders and results" sub="Results are flagged against each test's reference range.">
+        {results.length > 0 && <button className="btn-line" onClick={() => { setResSheet([...results]); printSheet(); }}>Print results</button>}
         {can(user, 'order.write') && <button className="btn-pen" onClick={() => openBasket('lab')}><Icon name="plus" className="h-4 w-4" />Order tests</button>}
       </SectionHead>
+      {resSheet && (
+        <PrintSheet title="Laboratory results" patient={p}>
+          {resSheet.map((r) => {
+            const t = testById(r.testId);
+            return (
+              <div key={r.id} style={{ marginBottom: '10pt' }}>
+                <div><b>{t?.name}</b> · {fmtDateTime(r.at)} · {r.by}</div>
+                <table><tbody>
+                  {(t?.analytes || []).map((a) => { const f = resultFlag(a, r.values[a.id]); return (
+                    <tr key={a.id}><td>{a.name}</td><td>{r.values[a.id] ?? '—'} {a.unit}</td><td>{a.range ? `${a.range[0]}–${a.range[1]}` : ''}</td><td>{f ? f.toUpperCase() : ''}</td></tr>
+                  ); })}
+                </tbody></table>
+              </div>
+            );
+          })}
+        </PrintSheet>
+      )}
       <Card pad={false}>
         <Tabs className="px-3" value={tab} onChange={setTab} tabs={[['results', 'Results', results.length], ['trends', 'Trends', trend.length], ['orders', 'Open orders', open.length]]} />
         {tab === 'results' && (!results.length ? <Empty icon="flask" title="No results yet" /> : (

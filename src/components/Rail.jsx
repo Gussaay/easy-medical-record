@@ -75,10 +75,11 @@ function SideNav({ onNavigate }) {
 }
 
 function Brand() {
+  const { facility } = useStore();
   return (
     <div className="flex items-center gap-2.5 px-5 h-16 shrink-0">
       <Mark />
-      <div className="leading-tight"><div className="font-medium text-[15px]">Easy Medical Record</div><div className="text-[11.5px] text-ink-faint">Al Amal Children’s Clinic</div></div>
+      <div className="leading-tight"><div className="font-medium text-[15px]">Easy Medical Record</div><div className="text-[11.5px] text-ink-faint">{facility.name}</div></div>
     </div>
   );
 }
@@ -215,14 +216,52 @@ export function TopBar({ onMenu, onSearch }) {
 export function BottomNav() {
   const { t } = useTranslation();
   const { user } = useStore();
-  const items = [NAV[0][1][0], NAV[0][1][1], NAV[0][1][2], NAV[0][1][3]].filter((n) => allowed(user, n.need));
+  const all = NAV.flatMap(([, items]) => items);
+  // Home first, then the three places this role actually works — a lab
+  // tech's bar is not a clinician's bar.
+  const picks = {
+    lab_tech: ['/lab', '/patients', '/reports'],
+    pharmacist: ['/pharmacy', '/stock', '/patients'],
+    nurse: ['/flow', '/wards', '/patients'],
+    receptionist: ['/flow', '/appointments', '/patients'],
+    data_viewer: ['/reports', '/dashboards', '/patients'],
+    facility_admin: ['/settings', '/reports', '/patients'],
+    template_approver: ['/settings', '/patients', '/flow'],
+  };
+  const role = user.roles.find((r) => picks[r]);
+  const rest = (role ? picks[role] : ['/flow', '/patients', '/appointments'])
+    .map((to) => all.find((n) => n.to === to))
+    .filter((n) => n && allowed(user, n.need));
+  const items = [all[0], ...rest].slice(0, 4);
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-sheet/95 backdrop-blur border-t border-rule flex justify-around h-16 pb-[env(safe-area-inset-bottom)]">
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-sheet/95 backdrop-blur border-t border-rule flex justify-around h-16 pb-[env(safe-area-inset-bottom)]">
       {items.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => `flex flex-col items-center justify-center gap-1 flex-1 text-[11px] ${isActive ? 'text-pen' : 'text-ink-soft'}`}>
           <Icon name={n.icon} />{t(n.key)}
         </NavLink>
       ))}
     </nav>
+  );
+}
+
+/** Tablet tier: a slim icon rail between phone and desktop widths. */
+export function IconRail() {
+  const { t } = useTranslation();
+  const { user, state } = useStore();
+  const pendingLab = state.orders.filter((o) => o.kind === 'lab' && o.fulfillment === 'new').length;
+  const pendingRx = state.orders.filter((o) => o.kind === 'drug' && o.status === 'active' && o.fulfillment === 'new').length;
+  const counts = { '/lab': pendingLab, '/pharmacy': pendingRx, '/flow': state.tickets.filter((x) => x.step !== 'done').length };
+  const items = NAV.flatMap(([, it]) => it).filter((n) => allowed(user, n.need));
+  return (
+    <aside className="hidden md:flex lg:hidden w-[68px] shrink-0 flex-col items-center bg-paper-sheet border-e border-rule h-screen sticky top-0 py-3 gap-1" aria-label="Main">
+      <Mark className="h-8 w-8 mb-3" />
+      {items.map((n) => (
+        <NavLink key={n.to} to={n.to} end={n.to === '/'} title={t(n.key)} aria-label={t(n.key)}
+          className={({ isActive }) => `relative h-11 w-11 grid place-items-center rounded-xl ${isActive ? 'bg-pen-wash text-pen' : 'text-ink-soft hover:bg-paper-grid'}`}>
+          <Icon name={n.icon} className="h-5 w-5" />
+          {counts[n.to] > 0 && <span className="absolute top-1 end-1 num text-[9px] rounded-full bg-triage-priority text-white px-1 min-w-[15px] text-center">{counts[n.to]}</span>}
+        </NavLink>
+      ))}
+    </aside>
   );
 }
