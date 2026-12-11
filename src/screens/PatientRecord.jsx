@@ -25,6 +25,7 @@ import FoodLaddersTab from './chart/FoodLadders.jsx';
 import WellChildTab from './chart/WellChild.jsx';
 import VoiceRxTab from './chart/VoiceRx.jsx';
 import PackagesTab from './chart/Packages.jsx';
+import TimelineTab from './chart/Timeline.jsx';
 
 function MergePanel({ patient, onMerge, onClose, patients }) {
   const dups = findDuplicates(patient, patients);
@@ -73,6 +74,7 @@ const PAGES = [
   ['wellchild', 'Well child · الطفل السليم', 'activity'],
   ['voicerx', 'Voice Rx · روشتة بالصوت', 'pill'],
   ['packages', 'Packages · الباقات', 'calendar'],
+  ['timeline', 'Timeline · الخط الزمني', 'activity'],
   ['notes', 'tab_notes', 'note'],
   ['attachments', 'tab_attachments', 'clip'],
   ['appointments', 'tab_appointments', 'calendar'],
@@ -276,6 +278,7 @@ export default function PatientRecord() {
           {tab === 'wellchild' && <WellChildTab {...props} />}
           {tab === 'voicerx' && <VoiceRxTab {...props} />}
           {tab === 'packages' && <PackagesTab {...props} />}
+          {tab === 'timeline' && <TimelineTab {...props} />}
           {tab === 'notes' && <NotesTab {...props} />}
           {tab === 'attachments' && <AttachmentsTab {...props} />}
           {tab === 'appointments' && <AppointmentsTab {...props} />}
