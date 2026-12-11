@@ -46,6 +46,7 @@ import Telemedicine from './screens/Telemedicine.jsx';
 import TeleRoom from './screens/TeleRoom.jsx';
 import JoinVisit from './screens/JoinVisit.jsx';
 import Intake from './screens/Intake.jsx';
+import Book from './screens/Book.jsx';
 import Wards from './screens/Wards.jsx';
 import Lab from './screens/Lab.jsx';
 import Pharmacy from './screens/Pharmacy.jsx';
@@ -123,5 +124,5 @@ function Shell() {
 // a plain file preview without server rewrites.
 export default function App() {
   // The parent's join page has no staff navigation.
-  return <StoreProvider><HashRouter><Routes><Route path="/join/:token" element={<JoinVisit />} /><Route path="/intake/:id" element={<Intake />} /><Route path="*" element={<Shell />} /></Routes></HashRouter></StoreProvider>;
+  return <StoreProvider><HashRouter><Routes><Route path="/join/:token" element={<JoinVisit />} /><Route path="/intake/:id" element={<Intake />} /><Route path="/book" element={<Book />} /><Route path="*" element={<Shell />} /></Routes></HashRouter></StoreProvider>;
 }
