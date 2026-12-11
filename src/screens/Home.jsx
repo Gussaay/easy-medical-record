@@ -64,6 +64,34 @@ export default function Home() {
         <Tile to="/appointments" icon="calendar" label="Appointments today" value={appts.length} hint={`${appts.filter((a) => a.status === 'arrived').length} arrived`} />
       </div>
 
+
+      {(() => {
+        const todayAppts = appts.filter((a) => new Date(a.at).toDateString() === new Date().toDateString());
+        const online = todayAppts.filter((a) => a.status === 'requested').length;
+        return (
+          <div className="px-5 md:px-8 mt-4">
+            <Card title="حجوزات النهارده · Today's bookings" icon="calendar" pad={false}>
+              <div className="grid grid-cols-3 divide-x divide-rule text-center">
+                <div className="py-3"><div className="num text-2xl font-medium">{todayAppts.length}</div><div className="text-xs text-ink-faint">حجز النهارده</div></div>
+                <div className="py-3"><div className="num text-2xl font-medium text-teal-700">{online}</div><div className="text-xs text-ink-faint">حجز أونلاين</div></div>
+                <div className="py-3"><div className="num text-2xl font-medium">{todayAppts.filter((a) => a.status === 'arrived').length}</div><div className="text-xs text-ink-faint">وصلوا</div></div>
+              </div>
+              {todayAppts.length > 0 && (
+                <ul className="divide-y divide-rule">
+                  {todayAppts.slice(0, 6).map((a) => (
+                    <li key={a.id} className="px-5 py-2.5 text-sm flex items-center gap-3">
+                      <span className="flex-1 min-w-0 truncate">{names && byId[a.patientId] ? byId[a.patientId].name : (a.reason || '—')}</span>
+                      <span className="num text-ink-soft">{fmtTime(a.at)}</span>
+                      <span className={a.status === 'requested' ? 'badge-amber' : 'badge-pen'}>{a.status === 'requested' ? 'مستني تأكيد' : a.status === 'arrived' ? 'وصل' : 'أكد'}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+        );
+      })()}
+
       <div className="px-5 md:px-8 mt-6 grid gap-6 xl:grid-cols-[1fr_360px]">
         <Card title="Active visits" icon="activity" pad={false} action={<span className="flex items-center gap-3"><span className="text-sm text-ink-faint num">{active.length}</span>{active.length > 12 && <button className="text-sm link" onClick={() => setShowAllVisits((s) => !s)}>{showAllVisits ? 'Show less' : 'View all'}</button>}</span>}>
           {!names ? <Empty icon="shield">Your role sees totals only.</Empty> : !active.length ? <Empty icon="activity" title="No open visits">Visits open at check-in or when a clinician starts one.</Empty> : (
