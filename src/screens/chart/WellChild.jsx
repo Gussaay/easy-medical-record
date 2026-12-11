@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Card } from '../../components/ui.jsx';
 import { milestonesForAge, growthFaltering, allergyActionPlan, vaccineCertificate } from '../../lib/wellChild.js';
 import { whatsappLink } from '../../lib/recall.js';
+import { schoolExcuse, visitSummary, screeningsDue } from '../../lib/documents.js';
 
 // Well-child tab: milestones for age, growth-faltering alert,
 // allergy action plan for parents, printable vaccine certificate,
@@ -11,6 +12,8 @@ export default function WellChildTab({ p, state, dispatch }) {
   const faltering = growthFaltering(p);
   const cert = vaccineCertificate(p, state.encounters);
   const [checked, setChecked] = useState({});
+  const [excuseDays, setExcuseDays] = useState(2);
+  const [excuseReason, setExcuseReason] = useState('illness');
   const intakeUrl = `${window.location.origin}${window.location.pathname}#/intake/${p.id}`;
 
   return (
@@ -70,6 +73,42 @@ export default function WellChildTab({ p, state, dispatch }) {
           </tbody>
         </table>
         <button className="btn-line mt-3" onClick={() => window.print()}>Print certificate</button>
+      </Card>
+
+      <Card>
+        <h3 className="font-medium">Screening due · فحوصات مستحقة</h3>
+        <ul className="mt-2 space-y-1 text-sm">
+          {screeningsDue(p).filter((x) => x.status !== 'upcoming').map((x) => (
+            <li key={x.id} className="flex justify-between gap-2">
+              <span>{x.label} (by {x.byMonths} mo)</span>
+              <span className={x.status === 'due' ? 'badge-amber' : 'badge-gray'}>{x.status}</span>
+            </li>
+          ))}
+          {!screeningsDue(p).some((x) => x.status !== 'upcoming') && <li className="text-ink-soft">Nothing due yet.</li>}
+        </ul>
+      </Card>
+
+      <Card>
+        <h3 className="font-medium">School excuse · إفادة غياب</h3>
+        <div className="flex flex-wrap gap-2 mt-2">
+          <input type="number" min="1" max="14" className="input w-24" value={excuseDays}
+            onChange={(e) => setExcuseDays(Number(e.target.value) || 1)} aria-label="Days" />
+          <input className="input flex-1 min-w-[160px]" value={excuseReason}
+            onChange={(e) => setExcuseReason(e.target.value)} aria-label="Reason" placeholder="Reason" />
+        </div>
+        <pre className="whitespace-pre-wrap text-sm mt-3 font-sans">{schoolExcuse(p, { days: excuseDays, reason: excuseReason })}</pre>
+        <div className="flex gap-2 mt-3">
+          <a className="btn-line" target="_blank" rel="noreferrer"
+            href={whatsappLink(p, schoolExcuse(p, { days: excuseDays, reason: excuseReason }))}>Send on WhatsApp</a>
+          <button className="btn-line" onClick={() => window.print()}>Print</button>
+        </div>
+      </Card>
+
+      <Card>
+        <h3 className="font-medium">Visit summary for parents · ملخص الزيارة</h3>
+        <pre className="whitespace-pre-wrap text-sm mt-2 font-sans">{visitSummary(p, state)}</pre>
+        <a className="btn-line mt-3 inline-block" target="_blank" rel="noreferrer"
+          href={whatsappLink(p, visitSummary(p, state))}>Send on WhatsApp</a>
       </Card>
 
       <Card>
