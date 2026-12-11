@@ -6,6 +6,7 @@
 // screens do not change. Every action also appends to an audit list, the way
 // the audit Cloud Function will.
 
+import { newLadder, applyOutcome } from '../lib/foodLadders.js';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { isProductionMode } from '../lib/production.js';
 import { pushClinicState, subscribeClinicState, watchProdAuth } from '../lib/firestoreSync.js';
@@ -24,7 +25,7 @@ const ALLERGY_DETAILS = {
   p4: [{ allergen: 'Peanut', category: 'food', severity: 'moderate', reactions: ['Rash', 'Swelling'] }],
   p11: [{ allergen: 'Sulfa', category: 'drug', severity: 'mild', reactions: ['Rash'] }],
 };
-const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd', facilityName: '', visitFee: 0, charges: [] };
+const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd', facilityName: '', visitFee: 0, charges: [], foodLadders: [] };
 const fresh = () => ({
   ...EMPTY,
   patients: PATIENTS.map((p) => ({ ...p, allergyDetails: ALLERGY_DETAILS[p.id] || [] })),
@@ -145,6 +146,10 @@ function reducer(s, a) {
     case 'cancelAdmission': return { ...s, admissions: s.admissions.map((x) => (x.id === a.id ? { ...x, status: 'cancelled' } : x)), audit: log(s, 'cancelled admission request', a.id) };
 
     // Programmes
+    case 'startLadder': return { ...s, foodLadders: [{ id: uid('fl'), ...newLadder(a.patientId, a.protocolId) }, ...(s.foodLadders || [])], audit: log(s, `started ${a.protocolId} food ladder`, a.patientId) };
+    case 'ladderReadiness': return { ...s, foodLadders: (s.foodLadders || []).map((l) => l.id === a.id ? { ...l, readiness: l.readiness.map((v, i) => i === a.index ? !v : v) } : l) };
+    case 'ladderOutcome': return { ...s, foodLadders: (s.foodLadders || []).map((l) => l.id === a.id ? applyOutcome(l, a.outcome, a.note) : l), audit: log(s, `food ladder ${a.outcome}`, a.id) };
+    case 'ladderResume': return { ...s, foodLadders: (s.foodLadders || []).map((l) => l.id === a.id ? { ...l, status: 'active' } : l) };
     case 'enroll': return { ...s, enrollments: [{ id: uid('en'), ...a.enrollment }, ...s.enrollments], audit: log(s, `enrolled in ${a.enrollment.programId}`, a.enrollment.patientId) };
     case 'programState': return { ...s, enrollments: s.enrollments.map((e) => (e.id === a.id ? { ...e, state: a.state } : e)), audit: log(s, `programme state ${a.state}`, a.id) };
     case 'completeProgram': return { ...s, enrollments: s.enrollments.map((e) => (e.id === a.id ? { ...e, completed: new Date().toISOString().slice(0, 10), outcome: a.outcome } : e)), audit: log(s, `programme outcome ${a.outcome}`, a.id) };
