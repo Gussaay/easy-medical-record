@@ -9,6 +9,7 @@ import { LOCATIONS, VISIT_TYPES } from '../demo/catalog.js';
 import { Avatar, Card, Empty, Icon, LevelTag, PageHead, fmtTime, since } from '../components/ui.jsx';
 import { orderLine } from '../lib/orders.js';
 import { recallList, whatsappLink } from '../lib/recall.js';
+import { smartSearch } from '../lib/smartSearch.js';
 
 function Tile({ to, icon, label, value, hint, tone }) {
   const color = { red: 'text-triage-emergency', amber: 'text-triage-priority' }[tone] || '';
@@ -30,6 +31,8 @@ export default function Home() {
   const { t, i18n } = useTranslation();
   const { state, user } = useStore();
   const [showAllVisits, setShowAllVisits] = useState(false);
+  const [query, setQuery] = useState('');
+  const hits = smartSearch(state, query);
   const names = can(user, 'patient.readNames');
   const byId = useMemo(() => Object.fromEntries(state.patients.map((p) => [p.id, p])), [state.patients]);
   const active = state.visits.filter((v) => !v.end && byId[v.patientId]).sort((a, b) => b.start - a.start);
@@ -54,6 +57,26 @@ export default function Home() {
         {can(user, 'patient.register') && <Link className="btn-pen" to="/patients?new=1"><Icon name="plus" className="h-4 w-4" />Register patient</Link>}
         {names && <Link className="btn-line" to="/flow">Open clinic flow</Link>}
       </PageHead>
+
+
+      <div className="px-5 md:px-8 mb-4">
+        <input className="input w-full py-3 text-base" value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="🔎 بحث فوري: مريض، تشخيص، دواء، ملاحظة…" aria-label="Smart search" />
+        {hits.length > 0 && (
+          <ul className="mt-2 divide-y divide-rule rounded-xl border border-rule bg-white">
+            {hits.map((h, i) => (
+              <li key={i}>
+                <Link to={`/patients/${h.patientId}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-slate-50">
+                  <span className="badge-pen">{h.kind}</span>
+                  <span className="font-medium">{h.title}</span>
+                  <span className="text-ink-faint">{h.patientName}{h.detail ? ` · ${h.detail}` : ''}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <div className="px-5 md:px-8 grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <Tile to="/flow" icon="flow" label="In clinic now" value={inClinic.length} hint={emergencies ? `${emergencies} emergency` : 'No emergencies'} tone={emergencies ? 'red' : ''} />
