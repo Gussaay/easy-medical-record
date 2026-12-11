@@ -8,6 +8,7 @@ import { effectiveLevel } from '../lib/triage.js';
 import { LOCATIONS, VISIT_TYPES } from '../demo/catalog.js';
 import { Avatar, Card, Empty, Icon, LevelTag, PageHead, fmtTime, since } from '../components/ui.jsx';
 import { orderLine } from '../lib/orders.js';
+import { recallList, whatsappLink } from '../lib/recall.js';
 
 function Tile({ to, icon, label, value, hint, tone }) {
   const color = { red: 'text-triage-emergency', amber: 'text-triage-priority' }[tone] || '';
@@ -45,6 +46,7 @@ export default function Home() {
   const hello = t(hour < 12 ? 'goodMorning' : hour < 17 ? 'goodAfternoon' : 'goodEvening');
   const loc = LOCATIONS.find((l) => l.id === state.locationId);
   const ticketOf = (pid) => inClinic.find((x) => x.patientId === pid);
+  const recalls = names ? recallList(state) : [];
 
   return (
     <div className="pb-24">
@@ -98,6 +100,22 @@ export default function Home() {
                   </li>
                 ))}
               </ul>
+            </Card>
+          )}
+          {recalls.length > 0 && (
+            <Card title="Recall worklist · الاستدعاء" icon="alert" pad={false}>
+              <ul className="divide-y divide-rule">
+                {recalls.slice(0, 8).map((r) => (
+                  <li key={r.id} className="px-5 py-2.5 text-sm flex items-center gap-2">
+                    <span className="flex-1 min-w-0">
+                      <Link to={`/patients/${r.patient.id}`} className="font-medium hover:text-pen">{r.patient.name}</Link>
+                      <span className="block text-xs text-ink-faint truncate">{r.title}</span>
+                    </span>
+                    <a className="btn-line shrink-0" href={whatsappLink(r.patient, r.message)} target="_blank" rel="noreferrer">WhatsApp</a>
+                  </li>
+                ))}
+              </ul>
+              {recalls.length > 8 && <p className="px-5 py-2 text-xs text-ink-faint">+{recalls.length - 8} more</p>}
             </Card>
           )}
           <Card title="Today’s appointments" icon="calendar" pad={false} action={<Link to="/appointments" className="text-sm link">All</Link>}>
