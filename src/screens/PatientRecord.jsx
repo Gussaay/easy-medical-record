@@ -24,6 +24,7 @@ import { flagBadge } from './chart/common.jsx';
 import FoodLaddersTab from './chart/FoodLadders.jsx';
 import WellChildTab from './chart/WellChild.jsx';
 import VoiceRxTab from './chart/VoiceRx.jsx';
+import PackagesTab from './chart/Packages.jsx';
 
 function MergePanel({ patient, onMerge, onClose, patients }) {
   const dups = findDuplicates(patient, patients);
@@ -71,6 +72,7 @@ const PAGES = [
   ['ladders', 'Food ladders · سلالم الطعام', 'heart'],
   ['wellchild', 'Well child · الطفل السليم', 'activity'],
   ['voicerx', 'Voice Rx · روشتة بالصوت', 'pill'],
+  ['packages', 'Packages · الباقات', 'calendar'],
   ['notes', 'tab_notes', 'note'],
   ['attachments', 'tab_attachments', 'clip'],
   ['appointments', 'tab_appointments', 'calendar'],
@@ -273,6 +275,7 @@ export default function PatientRecord() {
           {tab === 'ladders' && <FoodLaddersTab {...props} />}
           {tab === 'wellchild' && <WellChildTab {...props} />}
           {tab === 'voicerx' && <VoiceRxTab {...props} />}
+          {tab === 'packages' && <PackagesTab {...props} />}
           {tab === 'notes' && <NotesTab {...props} />}
           {tab === 'attachments' && <AttachmentsTab {...props} />}
           {tab === 'appointments' && <AppointmentsTab {...props} />}
