@@ -5,6 +5,7 @@ import { can } from '../../lib/access.js';
 import { Card, Drawer, Empty, Icon, fmtDateTime } from '../../components/ui.jsx';
 import GrowthSpark from '../../components/GrowthSpark.jsx';
 import GrowthChart from '../../components/GrowthChart.jsx';
+import GrowthBody from '../../components/GrowthBody.jsx';
 import { vitalScore, SCORE_TEXT } from '../../lib/pews.js';
 import ped from '../../templates/pediatrics.v1.json';
 import { SectionHead } from './common.jsx';
@@ -118,6 +119,7 @@ export default function VitalsTab({ p, state, user, dispatch }) {
         </Card>
         <Card title="Weight for age"><GrowthSpark patient={p} width={260} height={120} /><p className="text-xs text-ink-faint mt-3">Shaded band is −2 to +2 z on the official WHO 2006 chart.</p></Card>
       </div>
+      <Card title="Growth body model" className="mt-6"><GrowthBody patient={p} vitals={list} /></Card>
       <Card title="Growth charts" pad={false} className="mt-6"><GrowthChart patient={p} vitals={list} /></Card>
       {open && <RecordVitals p={p} onClose={() => setOpen(false)} onSave={(vitals) => { dispatch({ type: 'recordVitals', patientId: p.id, vitals }); setOpen(false); }} />}
     </div>

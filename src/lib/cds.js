@@ -7,6 +7,7 @@
 
 import { immunizationStatus } from './immunization.js';
 import { notifiableHits } from './templateEngine.js';
+import { findInteractions } from './interactions.js';
 
 // Drug names that belong to an allergy class. Plan text is matched against them.
 export const ALLERGY_CLASSES = {
@@ -32,6 +33,9 @@ export function runChecks({ template, values, patient, encounters = [], now = Da
   }
   const overdue = immunizationStatus(patient, encounters, now).filter((s) => s.status === 'overdue' && !(values.vaccines_today || []).includes(s.vaccine));
   if (overdue.length) out.push({ id: 'immunization', level: 'info', text: `Overdue vaccines: ${overdue.map((s) => s.label).join(', ')}. Give today if there is no reason not to.` });
+  for (const ix of findInteractions(plan)) {
+    out.push({ id: `interaction-${ix.pair.join('-')}`, level: ix.severity === 'critical' ? 'critical' : 'warning', text: `Drug interaction (${ix.severity}): ${ix.pair.join(' + ')}. ${ix.text}` });
+  }
   for (const n of notifiableHits(template, values)) out.push({ id: `notify-${n.option}`, level: 'warning', text: `${n.label.en} is a notifiable disease. Signing alerts the surveillance focal person.` });
   return out;
 }
