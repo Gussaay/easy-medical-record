@@ -132,3 +132,14 @@ export function acuteMalnutrition({ wflz, muacCm, ageMonths, edema } = {}) {
   if ((wflz != null && wflz < -2) || mb === 'moderate acute malnutrition') return 'MAM';
   return null;
 }
+
+/** Percentile (0-100) for a z-score, normal CDF approximation.
+ * Parents understand "المئين 50" faster than z-scores. */
+export function zToPercentile(z) {
+  if (z == null || Number.isNaN(z)) return null;
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp(-z * z / 2);
+  let p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  if (z > 0) p = 1 - p;
+  return Math.round(Math.min(99.9, Math.max(0.1, p * 100)) * 10) / 10;
+}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ageInDays, ageInMonths, lmsAt, valueAtZ, weightForAgeZAt } from '../lib/growth.js';
+import { ageInDays, ageInMonths, lmsAt, valueAtZ, weightForAgeZAt, zToPercentile } from '../lib/growth.js';
 
 /**
  * Weight over age, drawn over the -2 to +2 z band of the official WHO 2006
@@ -30,7 +30,7 @@ export default function GrowthSpark({ patient, width = 220, height = 56, showLab
       {showLabel && z != null && (
         <div className="leading-tight">
           <div dir="ltr" className={`num text-2xl font-light ${tone}`}>{z > 0 ? '+' : ''}{z.toFixed(1)}<span className="text-sm ms-0.5">z</span></div>
-          <div className="text-xs text-ink-faint">{t('weightForAge')}</div>
+          <div className="text-xs text-ink-faint">{t('weightForAge')} · {last.kg} kg · P{zToPercentile(z)}</div>
         </div>
       )}
     </div>
