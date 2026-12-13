@@ -4,22 +4,23 @@
 
 @layer base {
   :root {
-    --paper: 244 246 250; --sheet: 255 255 255; --raised: 250 251 253; --grid: 236 240 245; --rule: 226 231 239;
+    --paper: 240 237 252; --sheet: 255 255 255; --raised: 247 245 255; --grid: 232 227 250; --rule: 221 214 245;
     --ink: 16 24 40; --ink-soft: 75 85 103; --ink-faint: 134 144 162;
-    --pen: 52 74 214; --pen-deep: 37 54 176; --pen-wash: 236 239 253;
+    --pen: 109 40 217; --pen-deep: 76 29 149; --pen-wash: 237 233 254;
     --emergency: 200 16 46; --priority: 204 102 0; --routine: 36 122 74;
     --emergency-tint: 253 236 239; --priority-tint: 255 243 228; --routine-tint: 232 245 237;
     color-scheme: light;
   }
   .dark {
-    --paper: 10 15 26; --sheet: 17 24 38; --raised: 22 30 47; --grid: 24 33 52; --rule: 36 47 70;
+    --paper: 18 14 34; --sheet: 28 22 48; --raised: 36 29 60; --grid: 42 34 70; --rule: 56 45 92;
     --ink: 232 236 244; --ink-soft: 167 177 196; --ink-faint: 112 123 145;
-    --pen: 132 150 255; --pen-deep: 168 182 255; --pen-wash: 30 38 74;
+    --pen: 167 139 250; --pen-deep: 196 181 253; --pen-wash: 46 32 84;
     --emergency: 255 99 120; --priority: 255 170 77; --routine: 86 204 138;
     --emergency-tint: 66 20 30; --priority-tint: 60 40 14; --routine-tint: 16 52 34;
     color-scheme: dark;
   }
-  html { font-family: theme('fontFamily.sans'); color: rgb(var(--ink)); background: rgb(var(--paper)); font-size: 15px; }
+  html { font-family: theme('fontFamily.sans'); color: rgb(var(--ink)); font-size: 15px;
+    background: linear-gradient(180deg, rgb(var(--pen-wash)) 0, rgb(var(--paper)) 320px) fixed, rgb(var(--paper)); }
   body { margin: 0; -webkit-font-smoothing: antialiased; }
   :focus-visible { outline: 2px solid rgb(var(--pen)); outline-offset: 2px; }
   .num { font-variant-numeric: tabular-nums; }
@@ -30,15 +31,15 @@
 @layer components {
   /* Kept for older screens: now a plain page background. */
   .chart-paper { background: transparent; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 h-10 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-4 h-10 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
   .btn-pen { @apply btn bg-pen text-white hover:bg-pen-deep shadow-sm; }
   .dark .btn-pen { @apply text-paper; }
   .btn-line { @apply btn border border-rule bg-paper-sheet text-ink hover:bg-paper-raised hover:border-ink-faint/50; }
   .btn-ghost { @apply btn text-ink-soft hover:bg-paper-grid hover:text-ink; }
   .btn-sm { @apply h-8 px-3 text-[13px]; }
-  .field { @apply w-full h-10 rounded-lg border border-rule bg-paper-sheet px-3 text-ink placeholder:text-ink-faint focus:border-pen focus:ring-2 focus:ring-pen/15 focus:outline-none transition-shadow; }
+  .field { @apply w-full h-10 rounded-2xl border border-rule bg-paper-sheet px-3 text-ink placeholder:text-ink-faint focus:border-pen focus:ring-2 focus:ring-pen/15 focus:outline-none transition-shadow; }
   .ruled > * + * { @apply border-t border-rule; }
-  .card { @apply bg-paper-sheet border border-rule rounded-xl shadow-soft; }
+  .card { @apply bg-paper-sheet border border-rule rounded-3xl shadow-soft; }
   table.card { border-collapse: separate; border-spacing: 0; overflow: hidden; }
   .card-head { @apply flex items-center justify-between gap-3 px-5 py-3.5 border-b border-rule; }
   .card-title { @apply font-medium text-[15px]; }
