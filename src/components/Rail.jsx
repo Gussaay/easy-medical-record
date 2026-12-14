@@ -20,6 +20,7 @@ export const NAV = [
   ['hospital', [
     { to: '/wards', key: 'wards', icon: 'bed', need: ['ward.manage', 'ward.admit'] },
     { to: '/lab', key: 'lab', icon: 'flask', need: ['lab.work', 'lab.read'] },
+    { to: '/scan', key: 'scan', icon: 'camera', need: ['lab.work', 'lab.read', 'patients.read'] },
     { to: '/pharmacy', key: 'pharmacy', icon: 'pill', need: 'pharmacy.dispense' },
     { to: '/stock', key: 'stock', icon: 'box', need: 'stock.manage' },
   ]],

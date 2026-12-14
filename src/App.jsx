@@ -49,6 +49,7 @@ import Intake from './screens/Intake.jsx';
 import Book from './screens/Book.jsx';
 import Wards from './screens/Wards.jsx';
 import Lab from './screens/Lab.jsx';
+import ScanDoc from './screens/ScanDoc.jsx';
 import Pharmacy from './screens/Pharmacy.jsx';
 import Stock from './screens/Stock.jsx';
 import PatientLists from './screens/PatientLists.jsx';
@@ -105,6 +106,7 @@ function Shell() {
           <Route path="/telemedicine/:id" element={<TeleRoom />} />
           <Route path="/wards" element={<Wards />} />
           <Route path="/lab" element={<Lab />} />
+          <Route path="/scan" element={<ScanDoc />} />
           <Route path="/pharmacy" element={<Pharmacy />} />
           <Route path="/stock" element={<Stock />} />
           <Route path="/lists" element={<PatientLists />} />
