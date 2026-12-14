@@ -4,7 +4,7 @@ import { initReactI18next } from 'react-i18next';
 // English and Arabic from day one. Template labels carry their own two
 // languages; these are the app's own words.
 const en = {
-  today: 'Clinic flow', home: 'Home', telemedicine: 'Telemedicine', patients: 'Patients', appointments: 'Appointments', dashboards: 'Dashboards', settings: 'Administration', wards: 'Wards', lab: 'Laboratory', pharmacy: 'Dispensing', stock: 'Stock', lists: 'Patient lists', reports: 'Reports', nav_clinical: 'Clinic', nav_hospital: 'Hospital', nav_insight: 'Insight', nav_admin: 'System',
+  today: 'Clinic flow', home: 'Home', telemedicine: 'Telemedicine', portal: 'Patient portal', patients: 'Patients', appointments: 'Appointments', dashboards: 'Dashboards', settings: 'Administration', wards: 'Wards', lab: 'Laboratory', pharmacy: 'Dispensing', stock: 'Stock', lists: 'Patient lists', reports: 'Reports', nav_clinical: 'Clinic', nav_hospital: 'Hospital', nav_insight: 'Insight', nav_admin: 'System',
   checkin: 'Check-in', triage: 'Triage', waiting: 'Waiting', consult: 'With clinician', done: 'Done',
   emergency: 'Emergency', priority: 'Priority', routine: 'Routine',
   min: 'min', startTriage: 'Triage', callIn: 'Call in', openVisit: 'Open visit', sendToTriage: 'Send to triage',
@@ -18,7 +18,7 @@ const en = {
   notInClinic: 'Not in clinic today.', inClinic: 'In clinic today: {{step}}.', startVisit: 'Start a visit', problems: 'Problems', weightForAge: 'weight for age', clinicianOnly: 'Visits are written by clinicians. Your role can view this summary.', admit: 'Admit', card: 'Card', dob: 'Date of birth', dose: 'Dose', drug: 'Drug', durationDays: 'Days', frequency: 'How often', instructions: 'Instructions', list: 'List', merge: 'Merge', nationalId: 'National ID', new: 'New', quantity: 'Quantity', referral: 'Referral', route: 'Route', unit: 'Unit', visit: 'Visit', labWorklist: 'Lab worklist', goodMorning: 'Good morning', goodAfternoon: 'Good afternoon', goodEvening: 'Good evening', tab_summary: 'Summary', tab_form: 'Visit form', tab_vitals: 'Vitals and growth', tab_conditions: 'Conditions', tab_allergies: 'Allergies', tab_medications: 'Medications', tab_results: 'Lab results', tab_visits: 'Visits', tab_immunizations: 'Immunizations', tab_programs: 'Programmes', tab_notes: 'Notes', tab_attachments: 'Attachments', tab_appointments: 'Appointments',
 };
 const ar = {
-  today: 'سير العيادة', home: 'الرئيسية', telemedicine: 'الطب عن بعد', patients: 'المرضى', appointments: 'المواعيد', dashboards: 'لوحات المؤشرات', settings: 'الإدارة', wards: 'الأقسام الداخلية', lab: 'المختبر', pharmacy: 'صرف الأدوية', stock: 'المخزون', lists: 'قوائم المرضى', reports: 'التقارير', nav_clinical: 'العيادة', nav_hospital: 'المستشفى', nav_insight: 'التحليل', nav_admin: 'النظام',
+  today: 'سير العيادة', home: 'الرئيسية', telemedicine: 'الطب عن بعد', portal: 'بوابة المريض', patients: 'المرضى', appointments: 'المواعيد', dashboards: 'لوحات المؤشرات', settings: 'الإدارة', wards: 'الأقسام الداخلية', lab: 'المختبر', pharmacy: 'صرف الأدوية', stock: 'المخزون', lists: 'قوائم المرضى', reports: 'التقارير', nav_clinical: 'العيادة', nav_hospital: 'المستشفى', nav_insight: 'التحليل', nav_admin: 'النظام',
   checkin: 'الاستقبال', triage: 'الفرز', waiting: 'الانتظار', consult: 'مع الطبيب', done: 'انتهت',
   emergency: 'طارئ', priority: 'أولوية', routine: 'عادي',
   min: 'د', startTriage: 'فرز', callIn: 'استدعاء', openVisit: 'فتح الزيارة', sendToTriage: 'إلى الفرز',

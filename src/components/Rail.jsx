@@ -16,6 +16,7 @@ export const NAV = [
     { to: '/patients', key: 'patients', icon: 'patients', need: 'patient.readNames' },
     { to: '/appointments', key: 'appointments', icon: 'calendar', need: 'patient.readNames' },
     { to: '/telemedicine', key: 'telemedicine', icon: 'video', need: 'note.write' },
+    { to: '/portal', key: 'portal', icon: 'user' },
   ]],
   ['hospital', [
     { to: '/wards', key: 'wards', icon: 'bed', need: ['ward.manage', 'ward.admit'] },

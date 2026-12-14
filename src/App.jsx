@@ -54,6 +54,7 @@ import Pharmacy from './screens/Pharmacy.jsx';
 import Stock from './screens/Stock.jsx';
 import PatientLists from './screens/PatientLists.jsx';
 import Reports from './screens/Reports.jsx';
+import Portal from './screens/Portal.jsx';
 
 /** Unacknowledged alerts (notifiable diseases, critical results) stay on
  *  screen on every page until someone marks them reported. */
@@ -112,6 +113,7 @@ function Shell() {
           <Route path="/lists" element={<PatientLists />} />
           <Route path="/lists/:id" element={<PatientLists />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/portal" element={<Portal />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/:tab" element={<Settings />} />
         </Routes>
