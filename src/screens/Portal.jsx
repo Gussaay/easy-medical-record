@@ -92,7 +92,7 @@ export default function Portal() {
               {SLOTS.map((s) => <button key={s} onClick={() => pickSlot(s)} className={`rounded-2xl px-4 py-2 font-semibold tabular-nums ${form.time === s ? 'bg-pen text-white' : 'bg-pen-wash text-pen'}`}>{s}</button>)}
             </div>
             {form.time && <p className="text-sm text-pen">الموعد محجوز مؤقتاً لإتمام الدفع: <b className="tabular-nums">{holdLabel}</b></p>}
-            <div className="flex gap-2">{['Google Meet', 'واتساب', 'تلغرام'].map((c) => <button key={c} onClick={() => set('call', c)} className={`flex-1 rounded-2xl py-2 font-semibold ${form.call === c ? 'bg-pen text-white' : 'bg-pen-wash text-pen'}`}>{c}</button>)}</div>
+            <div className="flex gap-2">{['تواصل آمن داخل التطبيق', 'Google Meet', 'واتساب', 'تلغرام'].map((c) => <button key={c} onClick={() => set('call', c)} className={`flex-1 rounded-2xl py-2 font-semibold ${form.call === c ? 'bg-pen text-white' : 'bg-pen-wash text-pen'}`}>{c}</button>)}</div>
           </>)}
           {step === 3 && (<>
             <div className="flex gap-2">{['بنكك', 'PayPal'].map((p) => <button key={p} onClick={() => set('pay', p)} className={`flex-1 rounded-2xl py-2 font-semibold ${form.pay === p ? 'bg-pen text-white' : 'bg-pen-wash text-pen'}`}>{p}</button>)}</div>
@@ -115,6 +115,11 @@ export default function Portal() {
           <p className="text-sm text-ink-soft">يراجع الاستقبال الدفع ويرسل التأكيد عبر واتساب. موعدك {form.date} الساعة {form.time} عبر {form.call}.</p>
         </section>
       )}
+
+      <section className="card p-5 space-y-2">
+        <h2 className="font-bold text-pen">تواصل آمن من غير رقم موبايل</h2>
+        <p className="text-sm text-ink-soft">بعد تأكيد الحجز، العيادة تبعت لك رابط دعوة أو QR. تطلب التواصل، وبعد موافقة العيادة تفتح محادثة داخل التطبيق: رسائل وصور وفويس يتحول لنص، من غير ما تعرف رقم الطبيب ومن غير ما حد يكلّمك قبل الموافقة.</p>
+      </section>
 
       <section className="card p-5 space-y-3">
         <h2 className="font-bold text-pen">سياسة المتابعة</h2>

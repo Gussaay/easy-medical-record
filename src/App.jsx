@@ -55,6 +55,8 @@ import Stock from './screens/Stock.jsx';
 import PatientLists from './screens/PatientLists.jsx';
 import Reports from './screens/Reports.jsx';
 import Portal from './screens/Portal.jsx';
+import Connect from './screens/Connect.jsx';
+import Talk from './screens/Talk.jsx';
 import Health from './screens/Health.jsx';
 
 /** Unacknowledged alerts (notifiable diseases, critical results) stay on
@@ -116,6 +118,7 @@ function Shell() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/health" element={<Health />} />
           <Route path="/portal" element={<Portal />} />
+          <Route path="/connect" element={<Connect />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/:tab" element={<Settings />} />
         </Routes>
@@ -130,5 +133,5 @@ function Shell() {
 // a plain file preview without server rewrites.
 export default function App() {
   // The parent's join page has no staff navigation.
-  return <StoreProvider><HashRouter><Routes><Route path="/join/:token" element={<JoinVisit />} /><Route path="/intake/:id" element={<Intake />} /><Route path="/book" element={<Book />} /><Route path="*" element={<Shell />} /></Routes></HashRouter></StoreProvider>;
+  return <StoreProvider><HashRouter><Routes><Route path="/join/:token" element={<JoinVisit />} /><Route path="/intake/:id" element={<Intake />} /><Route path="/book" element={<Book />} /><Route path="/talk/:id" element={<Talk />} /><Route path="*" element={<Shell />} /></Routes></HashRouter></StoreProvider>;
 }
