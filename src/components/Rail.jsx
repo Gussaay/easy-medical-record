@@ -18,6 +18,7 @@ export const NAV = [
     { to: '/telemedicine', key: 'telemedicine', icon: 'video', need: 'note.write' },
     { to: '/health', key: 'health', icon: 'flask' },
     { to: '/portal', key: 'portal', icon: 'user' },
+    { to: '/connect', key: 'connect', icon: 'chat', need: 'note.write' },
   ]],
   ['hospital', [
     { to: '/wards', key: 'wards', icon: 'bed', need: ['ward.manage', 'ward.admit'] },
