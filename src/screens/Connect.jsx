@@ -92,14 +92,20 @@ export default function Connect() {
   const update = (next) => { setThreads(next); saveThreads(next); };
   const patch = (id, fn) => update(threads.map((t) => (t.id === id ? fn(t) : t)));
 
-  const ch = useThreadChannel(active, (m) => {
-    if (!active) return;
-    if (m.type === 'connect-request') {
-      patch(active.id, (t) => ({ ...t, guardianName: m.data?.name || t.guardianName, patientName: m.data?.child || t.patientName }));
-    } else if (m.type === 'connect-chat' && m.data?.by === 'guardian') {
-      patch(active.id, (t) => addMessage(t, m.data));
-    }
-  });
+  const ch = useThreadChannel(active, () => {});
+  // Listen on every thread, not only the open one, so a new request or
+  // message is never missed while the inbox is on screen.
+  useEffect(() => {
+    const chans = threads.map((t) => openVisitChannel(t.id, (m) => {
+      if (m.type === 'connect-request') {
+        setThreads((list) => { const next = list.map((x) => x.id === t.id ? { ...x, guardianName: m.data?.name || x.guardianName, patientName: m.data?.child || x.patientName } : x); saveThreads(next); return next; });
+      } else if (m.type === 'connect-chat' && m.data?.by === 'guardian') {
+        setThreads((list) => { const next = list.map((x) => x.id === t.id ? addMessage(x, m.data) : x); saveThreads(next); return next; });
+      }
+    }, {}));
+    return () => chans.forEach((c) => c.close());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threads.map((t) => t.id).join(',')]);
 
   const create = () => {
     const t = makeThread({ patientName: name.trim() });

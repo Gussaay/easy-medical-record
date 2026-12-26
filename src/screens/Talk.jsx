@@ -16,6 +16,14 @@ export default function Talk() {
   const [child, setChild] = useState('');
   const [sent, setSent] = useState(false);
   const ch = useRef(null);
+  // Guardian may open the invite on a phone that never saw this thread:
+  // create the local stub from the link itself, then request approval.
+  useEffect(() => {
+    if (id && key && !loadThreads().some((t) => t.id === id)) {
+      const stub = { id, token: key, patientId: '', patientName: '', guardianName: '', status: 'pending', createdAt: new Date().toISOString(), approvedAt: null, messages: [] };
+      const next = [stub, ...loadThreads()]; saveThreads(next); setThreads(next);
+    }
+  }, [id, key]);
   const thread = threads.find((t) => t.id === id) || null;
   const valid = tokenOk(thread, key);
 
