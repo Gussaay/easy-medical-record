@@ -53,12 +53,12 @@ export function ChatBox({ thread, me, onSend }) {
     return <p className="card p-5 text-sm text-ink-soft">بانتظار موافقة العيادة — لا يمكن إرسال رسائل قبل الموافقة.</p>;
   }
   return (
-    <div className="card overflow-hidden">
+    <div className="overflow-hidden rounded-[28px] border border-blue-100 bg-[#eef3ff] shadow-sm">
       <ol className="h-80 overflow-y-auto p-3 space-y-2" aria-live="polite">
         {!thread.messages?.length && <li className="text-sm text-ink-faint">لا رسائل بعد. ابدأ المحادثة.</li>}
         {thread.messages.map((m) => (
           <li key={m.id} className={`max-w-[85%] ${m.by === me ? 'ms-auto text-end' : ''}`}>
-            <div className={`inline-block rounded-2xl px-3 py-2 text-sm text-start whitespace-pre-wrap ${m.by === me ? 'bg-pen text-white' : 'bg-paper border border-rule'}`}>
+            <div className={`inline-block rounded-[20px] px-4 py-2.5 text-[15px] leading-relaxed text-start whitespace-pre-wrap shadow-sm ${m.by === me ? 'bg-[#2457F5] text-white rounded-bl-md' : 'bg-white border border-blue-100 rounded-br-md'}`}>
               {m.voice && <span className="block text-[11px] opacity-75">فويس محوّل لنص على الجهاز</span>}
               {m.text}
               {m.image && <img src={m.image} alt="مرفق" className="mt-2 max-h-48 rounded-xl" />}
@@ -68,13 +68,13 @@ export function ChatBox({ thread, me, onSend }) {
         ))}
         <li ref={end} />
       </ol>
-      <form className="flex gap-2 border-t border-rule p-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send({ by: me, text: text.trim() }); }}>
+      <form className="flex gap-2 p-3 bg-white/80 backdrop-blur" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send({ by: me, text: text.trim() }); }}>
         <label className="btn-ghost h-11 px-3 grid place-items-center cursor-pointer" title="إرفاق صورة">
           صورة<input type="file" accept="image/*" className="hidden" onChange={(e) => photo(e.target.files?.[0])} />
         </label>
         <button type="button" onClick={voice} className="btn-ghost h-11 px-3">{listening ? 'بيسمع…' : 'فويس'}</button>
-        <input className="field h-11 text-base flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب رسالة…" aria-label="رسالة" />
-        <button className="btn-pen h-11 px-4">إرسال</button>
+        <input className="h-12 text-base flex-1 rounded-full border border-blue-100 bg-[#f4f7ff] px-4 outline-none focus:border-[#2457F5]" value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب رسالة…" aria-label="رسالة" />
+        <button className="h-12 px-5 rounded-full bg-[#2457F5] text-white font-bold shadow">إرسال</button>
       </form>
     </div>
   );
@@ -118,9 +118,9 @@ export default function Connect() {
 
   return (
     <main dir="rtl" className="mx-auto max-w-5xl px-4 py-6 space-y-4">
-      <header className="rounded-3xl bg-gradient-to-l from-pen to-pen-deep p-6 text-white shadow">
+      <header className="rounded-[28px] bg-gradient-to-l from-[#2457F5] to-[#123a9e] p-6 text-white shadow">
         <h1 className="text-2xl font-bold">تواصل آمن مع المرضى</h1>
-        <p className="text-sm text-violet-100 mt-1">رابط أو QR بدل رقم الموبايل، ولا رسالة قبل موافقتك. المحادثة محفوظة مع ملف المريض، والمكالمات من الطب عن بعد.</p>
+        <p className="text-sm text-blue-100 mt-1">رابط أو QR بدل رقم الموبايل، ولا رسالة قبل موافقتك. المحادثة محفوظة مع ملف المريض، والمكالمات من الطب عن بعد.</p>
         <p className="text-xs mt-2">{open ? 'العيادة تستقبل طلبات التواصل الآن.' : 'خارج ساعات الاستقبال — الطلبات تنتظر.'} ليست قناة طوارئ.</p>
       </header>
 
@@ -144,8 +144,8 @@ export default function Connect() {
           <h2 className="font-bold px-1">طلبات ومحادثات</h2>
           {!threads.length && <p className="text-sm text-ink-soft px-1">لا دعوات بعد. أنشئ رابطاً وشاركه مع ولي الأمر.</p>}
           {threads.map((t) => (
-            <button key={t.id} onClick={() => setActiveId(t.id)} className={`w-full text-start rounded-2xl p-3 border ${active?.id === t.id ? 'border-pen bg-pen-wash' : 'border-rule'}`}>
-              <span className="font-semibold block">{t.patientName || 'طفل بدون اسم'}</span>
+            <button key={t.id} onClick={() => setActiveId(t.id)} className={`w-full text-start rounded-2xl p-3 border ${active?.id === t.id ? 'border-[#2457F5] bg-blue-50' : 'border-rule'}`}>
+              <span className="flex items-center gap-2"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#2457F5] to-[#7aa2ff] text-white font-bold">{(t.patientName || '؟').slice(0, 1)}</span><span className="font-semibold">{t.patientName || 'طفل بدون اسم'}</span></span>
               <span className="text-xs text-ink-soft">{t.guardianName ? `${t.guardianName} · ` : ''}{t.status === 'approved' ? 'معتمد' : t.status === 'blocked' ? 'محظور' : 'بانتظار الموافقة'} · {t.messages?.length || 0} رسالة</span>
             </button>
           ))}

@@ -57,9 +57,9 @@ export default function Talk() {
 
   return (
     <main dir="rtl" className="mx-auto max-w-2xl px-4 py-6 space-y-4">
-      <header className="rounded-3xl bg-gradient-to-l from-pen to-pen-deep p-6 text-white shadow">
+      <header className="rounded-[28px] bg-gradient-to-l from-[#2457F5] to-[#123a9e] p-6 text-white shadow">
         <h1 className="text-2xl font-bold">التواصل مع العيادة</h1>
-        <p className="text-sm text-violet-100 mt-1">من غير رقم موبايل، وبعد موافقة العيادة فقط. ليست قناة طوارئ — عند الخطر توجّه لأقرب طوارئ.</p>
+        <p className="text-sm text-blue-100 mt-1">من غير رقم موبايل، وبعد موافقة العيادة فقط. ليست قناة طوارئ — عند الخطر توجّه لأقرب طوارئ.</p>
       </header>
 
       {!canMessage(thread) ? (
