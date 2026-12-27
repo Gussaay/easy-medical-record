@@ -4,36 +4,66 @@ import { useTranslation } from 'react-i18next';
 import { StoreProvider, useStore } from './data/store.jsx';
 import Sidebar, { TopBar, BottomNav, CommandPalette, IconRail } from './components/Rail.jsx';
 import Board from './screens/Board.jsx';
-import { prodSignIn } from './lib/firestoreSync.js';
+import { prodSignIn, registerClinic, onSyncStatus } from './lib/firestoreSync.js';
 import { setProductionMode } from './lib/production.js';
 import { Mark } from './components/Rail.jsx';
 
 /** Production mode's front door: a real sign-in, no demo roles. */
 function ProdGate() {
-  const { setProd } = useStore();
+  const { setProd, dispatch } = useStore();
+  const [mode, setMode] = useState('in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [doctorName, setDoctorName] = useState('');
+  const [clinicName, setClinicName] = useState('');
+  const [clinicType, setClinicType] = useState('physical');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setError('');
-    try { setProd(await prodSignIn(email.trim(), password)); }
-    catch (err) { setError(err.message || 'Sign-in failed.'); }
+    try {
+      if (mode === 'in') setProd(await prodSignIn(email.trim(), password));
+      else {
+        const r = await registerClinic({ email: email.trim(), password, doctorName: doctorName.trim(), clinicName: clinicName.trim(), clinicType });
+        dispatch({ type: 'addClinic', clinic: { name: clinicName.trim(), type: clinicType } });
+        dispatch({ type: 'setFacilityName', name: clinicName.trim() });
+        setProd(r);
+      }
+    } catch (err) { setError(err.message || 'Sign-in failed.'); }
     finally { setBusy(false); }
   };
   return (
-    <div className="min-h-screen grid place-items-center bg-paper px-5">
+    <div className="min-h-screen grid place-items-center bg-paper px-5" dir="rtl">
       <form onSubmit={submit} className="card p-6 w-full max-w-sm space-y-4">
-        <div className="flex items-center gap-3"><Mark /><div><div className="font-medium">Easy Medical Record</div><div className="text-xs text-ink-faint">Production sign-in</div></div></div>
-        <label className="block text-sm">Email<input type="email" required className="field mt-1" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></label>
-        <label className="block text-sm">Password<input type="password" required className="field mt-1" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
+        <div className="flex items-center gap-3"><Mark /><div><div className="font-medium">Easy Medical Record</div><div className="text-xs text-ink-faint">حساب العيادة — مزامنة Firestore</div></div></div>
+        <div className="flex gap-2">
+          <button type="button" className={mode === 'in' ? 'btn-pen flex-1' : 'btn-line flex-1'} onClick={() => setMode('in')}>تسجيل دخول</button>
+          <button type="button" className={mode === 'up' ? 'btn-pen flex-1' : 'btn-line flex-1'} onClick={() => setMode('up')}>عيادة جديدة</button>
+        </div>
+        {mode === 'up' && <>
+          <label className="block text-sm">اسم العيادة<input required className="field mt-1" value={clinicName} onChange={(e) => setClinicName(e.target.value)} /></label>
+          <label className="block text-sm">اسم الطبيب<input required className="field mt-1" value={doctorName} onChange={(e) => setDoctorName(e.target.value)} /></label>
+          <div className="flex gap-2">
+            <button type="button" className={clinicType === 'physical' ? 'btn-pen flex-1' : 'btn-line flex-1'} onClick={() => setClinicType('physical')}>🏥 عيادة واقعية</button>
+            <button type="button" className={clinicType === 'virtual' ? 'btn-pen flex-1' : 'btn-line flex-1'} onClick={() => setClinicType('virtual')}>📹 عيادة افتراضية</button>
+          </div>
+        </>}
+        <label className="block text-sm">البريد الإلكتروني<input type="email" required className="field mt-1" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" dir="ltr" /></label>
+        <label className="block text-sm">كلمة المرور<input type="password" required minLength={6} className="field mt-1" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} dir="ltr" /></label>
         {error && <p role="alert" className="text-sm text-triage-emergency">{error}</p>}
-        <button className="btn-pen w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button type="button" className="btn-ghost w-full text-sm" onClick={() => { setProductionMode(false); window.location.reload(); }}>المتابعة على هذا الجهاز</button>
+        <button className="btn-pen w-full" disabled={busy}>{busy ? 'جارٍ…' : mode === 'in' ? 'دخول' : 'إنشاء حساب العيادة'}</button>
+        <button type="button" className="btn-ghost w-full text-sm" onClick={() => { setProductionMode(false); window.location.reload(); }}>المتابعة على هذا الجهاز فقط</button>
       </form>
     </div>
   );
+}
+
+const SYNC_AR = { local: 'محفوظ على هذا الجهاز', pending: 'محفوظ على الجهاز · جارٍ المزامنة…', synced: 'تمت المزامنة مع Firestore ✓', offline: 'محفوظ على الجهاز · بانتظار الاتصال للمزامنة' };
+function SyncBanner() {
+  const [st, setSt] = useState('local');
+  useEffect(() => onSyncStatus(setSt), []);
+  return <div className="bg-pen-wash/70 text-pen-deep text-xs px-5 md:px-8 py-1.5">{SYNC_AR[st] || SYNC_AR.local}</div>;
 }
 import Home from './screens/Home.jsx';
 import Today from './screens/Today.jsx';
@@ -95,7 +125,7 @@ function Shell() {
       <IconRail />
       <div className="flex-1 min-w-0 pb-16 md:pb-0">
         <TopBar onMenu={() => setMenu(true)} onSearch={() => setSearch(true)} />
-        <div className="bg-pen-wash/70 text-pen-deep text-xs px-5 md:px-8 py-1.5">{t('demoNote')}</div>
+        <SyncBanner />
         <CriticalBanner />
         <Routes>
           <Route path="/" element={<Home />} />

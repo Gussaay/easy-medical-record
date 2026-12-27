@@ -26,7 +26,7 @@ import { toObservations, notifiableHits } from '../lib/templateEngine.js';
 import ped from '../templates/pediatrics.v1.json';
 
 const KEY = 'emr-clinic-v1'; // new key: old demo localStorage is never loaded
-const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd', facilityName: '', visitFee: 0, charges: [], foodLadders: [], packages: [], encounters: [], tickets: [], appointments: [], patients: [] };
+const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd', facilityName: '', visitFee: 0, charges: [], foodLadders: [], packages: [], encounters: [], tickets: [], appointments: [], patients: [], clinics: [], departments: [], doctors: [], activeClinicId: '' };
 // Real clinic start: no sample patients, visits, orders or counts.
 const fresh = () => ({ ...EMPTY, audit: [], userId: 'u-clinic', lang: 'ar' });
 
@@ -45,6 +45,11 @@ function reducer(s, a) {
     case 'reset': return { ...fresh(), userId: s.userId, lang: s.lang, theme: s.theme };
     case 'proposeTemplate': return { ...s, audit: log(s, `proposed template ${a.id} v${a.version}`, a.id) };
     case 'setTheme': return { ...s, theme: a.theme };
+    case 'addClinic': { const c = { id: uid('clinic-'), type: a.clinic.type === 'virtual' ? 'virtual' : 'physical', name: a.clinic.name || '', address: a.clinic.address || '', phone: a.clinic.phone || '', hours: a.clinic.hours || '', createdAt: Date.now() }; return { ...s, clinics: [...(s.clinics || []), c], activeClinicId: s.activeClinicId || c.id, audit: log(s, `added ${c.type} clinic ${c.name}`, c.id) }; }
+    case 'updateClinic': return { ...s, clinics: (s.clinics || []).map((c) => (c.id === a.id ? { ...c, ...a.patch } : c)) };
+    case 'setActiveClinic': return { ...s, activeClinicId: a.id };
+    case 'addDepartment': { const d = { id: uid('dept-'), clinicId: a.department.clinicId || s.activeClinicId, name: a.department.name || '' }; return { ...s, departments: [...(s.departments || []), d], audit: log(s, `added department ${d.name}`, d.id) }; }
+    case 'addDoctor': { const d = { id: uid('doc-'), clinicId: a.doctor.clinicId || s.activeClinicId, departmentId: a.doctor.departmentId || '', name: a.doctor.name || '', specialty: a.doctor.specialty || '' }; return { ...s, doctors: [...(s.doctors || []), d], audit: log(s, `added doctor ${d.name}`, d.id) }; }
     case 'setFacilityName': return { ...s, facilityName: a.name };
     case 'setVisitFee': return { ...s, visitFee: Math.max(0, Number(a.fee) || 0) };
     case 'voidCharge': return { ...s, charges: s.charges.map((c) => (c.id === a.id ? { ...c, voided: true } : c)), audit: log(s, 'voided a charge', a.id) };
