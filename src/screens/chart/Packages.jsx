@@ -35,7 +35,7 @@ export default function PackagesTab({ p, state, dispatch }) {
                 <p className="font-medium">{pkg.name} — {left}/{pkg.total} left
                   {pkg.price ? <span className="text-slate-500"> · {pkg.price}</span> : null}</p>
                 <div className="mt-1 h-2 rounded bg-slate-100">
-                  <div className="h-2 rounded bg-teal-600" style={{ width: `${pkg.total ? (pkg.used / pkg.total) * 100 : 0}%` }} />
+                  <div className="h-2 rounded bg-pen" style={{ width: `${pkg.total ? (pkg.used / pkg.total) * 100 : 0}%` }} />
                 </div>
                 <div className="mt-2 flex gap-2">
                   <button className="btn-soft" disabled={left <= 0}

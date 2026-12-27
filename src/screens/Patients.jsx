@@ -18,7 +18,7 @@ function Register({ onDone, onCancel, patients }) {
   const dups = f.name.length > 3 ? findDuplicates({ name: f.name, dob: f.dob, phone: f.phone, ids }, patients) : [];
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <form className="mx-5 md:mx-8 mb-6 border border-rule bg-paper-sheet rounded-slip p-5 grid gap-4 md:grid-cols-3"
+    <form className="mx-5 md:mx-8 mb-6 border border-rule bg-paper-sheet rounded-[28px] p-5 grid gap-4 md:grid-cols-3"
       onSubmit={(e) => { e.preventDefault(); if (dups.length && !override) return; const { nationalId, ...rest } = f; onDone({ ...rest, ids, incomplete: quick && (!f.dob || !f.guardian), allergies: f.allergies ? f.allergies.split(',').map((a) => a.trim()).filter(Boolean) : [] }); }}>
       <label className="md:col-span-3 flex items-center gap-2 text-sm border border-dashed border-rule rounded-slip px-3 py-2 cursor-pointer">
         <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--pen))]" checked={quick} onChange={(e) => setQuick(e.target.checked)} />
@@ -63,7 +63,7 @@ export default function Patients() {
 
   return (
     <div className="pb-24">
-      <PageHead title={t('patients')} sub={`${live.length} registered at this facility`}>
+      <PageHead title={t('patients')} sub={`${live.length} مريض مسجل في العيادة`}>
         {can(user, 'patient.register') && <button className="btn-pen" onClick={() => setAdding(true)}>{t('registerPatient')}</button>}
       </PageHead>
       {adding && <Register patients={live} onCancel={() => setAdding(false)} onDone={(p) => { dispatch({ type: 'register', patient: p }); setAdding(false); }} />}
@@ -97,7 +97,9 @@ export default function Patients() {
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan="6" className="px-4 py-8 text-ink-soft">No patient matches “{q}”. Check the spelling, or register them as a new patient.</td></tr>}
+            {!rows.length && <tr><td colSpan="6" className="px-4 py-10 text-center text-ink-soft">{live.length === 0
+              ? <span className="block space-y-3"><span className="block text-base font-bold text-ink">لا مرضى بعد — العيادة تبدأ فارغة</span><span className="block text-sm">سجّل أول طفل باسمه وتاريخ ميلاده وولي أمره، وحيظهر هنا وفي سير العيادة والمواعيد.</span><button className="btn-pen" onClick={() => setAdding(true)}>تسجيل أول مريض</button></span>
+              : <>لا مريض يطابق «{q}». راجع الإملاء أو سجّله كمريض جديد.</>}</td></tr>}
           </tbody>
         </table></div>
       </div>

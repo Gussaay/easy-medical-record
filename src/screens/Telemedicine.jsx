@@ -29,7 +29,7 @@ export default function Telemedicine() {
               <label key={m} className="cursor-pointer"><input type="radio" name="mode" className="sr-only peer" checked={mode === m} onChange={() => setMode(m)} />
                 <span className="block h-10 leading-10 px-4 border border-rule -ms-px first:ms-0 capitalize peer-checked:bg-ink peer-checked:text-white peer-checked:border-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-pen">{m}</span></label>))}</div>
           </fieldset>
-          <button className="btn-pen">Make visit link</button>
+          <button className="btn-pen" disabled={!patientId}>{patientId ? 'إنشاء رابط زيارة' : 'سجّل مريضاً أولاً'}</button>
           <p className="w-full text-xs text-ink-faint">The link works for 24 hours, for this patient only, and stops working when the visit is signed. You can switch between text, voice and video during the visit.</p>
         </form>
       ) : <p className="mx-5 md:mx-8 mb-6 text-sm text-ink-soft">Only clinicians make telemedicine links. You can see today&rsquo;s list.</p>}

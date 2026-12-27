@@ -28,21 +28,19 @@ function Copy({ text }) {
   return <button className="btn-line" onClick={async () => { try { await navigator.clipboard.writeText(text); setDone('Copied'); } catch { setDone('Select the text and copy it'); } setTimeout(() => setDone(''), 2500); }}>{done || 'Copy for DHIS2'}</button>;
 }
 
-// In production these numbers come from daily aggregates written by a Cloud
-// Function (no names, no raw records). The demo makes a steady two weeks of
-// history from a fixed seed so the charts have something to show.
-function history() {
-  let s = 7;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+// Real counts only, from signed visits on this device. No invented history:
+// an empty clinic shows zeros and an honest empty state.
+function history(state) {
   return Array.from({ length: 14 }, (_, i) => {
     const d = new Date(Date.now() - (13 - i) * 864e5);
-    const weekend = d.getDay() === 5; // Friday clinic closed
-    const visits = weekend ? 0 : Math.round(28 + rnd() * 18);
-    return { date: d, visits, emergency: weekend ? 0 : Math.round(visits * (0.05 + rnd() * 0.06)), waitMin: weekend ? null : Math.round(24 + rnd() * 26) };
+    const key = d.toISOString().slice(0, 10);
+    const day = state.encounters.filter((e) => e.date === key);
+    const emergency = day.filter((e) => e.flags?.some((f) => String(f).toLowerCase().includes('emergency'))).length;
+    return { date: d, visits: day.length, emergency, waitMin: null };
   });
 }
 
-const PEN = '#2B3FB4';
+const PEN = '#2457F5';
 
 function Bars({ data }) {
   const W = 640, H = 200, max = Math.max(...data.map((d) => d.visits)) * 1.1, bw = (W - 40) / data.length;
@@ -64,20 +62,19 @@ function Bars({ data }) {
 export default function Dashboards() {
   const { t } = useTranslation();
   const { state, user, dispatch } = useStore();
-  const h = useMemo(history, []);
+  const h = useMemo(() => history(state), [state.encounters]);
   if (!can(user, 'dashboard.operations') && !can(user, 'dashboard.clinical') && !can(user, 'dashboard.aggregates')) return <NoAccess />;
-  const open = h.filter((d) => d.visits);
-  const total = open.reduce((a, d) => a + d.visits, 0);
-  const waits = open.map((d) => d.waitMin).sort((a, b) => a - b);
-  const median = waits[Math.floor(waits.length / 2)];
+  const total = h.reduce((a, d) => a + d.visits, 0);
   const today = state.tickets;
-  const stepWait = [['Check-in to triage', 7], ['Triage to clinician', median], ['With clinician', 12]];
+  const pts = Object.fromEntries(state.patients.map((x) => [x.id, x]));
+  const recent = state.encounters.filter((e) => Date.now() - new Date(e.date).getTime() < 14 * 864e5);
+  const under5 = recent.filter((e) => pts[e.patientId] && ageInMonths(pts[e.patientId].dob, e.date) < 60).length;
   const ind = [
-    ['Visits under 5 years', Math.round(total * 0.82), 'All pediatric visits for children 0 to 59 months'],
-    ['Danger-sign cases', open.reduce((a, d) => a + d.emergency, 0), 'Seen by a clinician in a median of 4 min'],
-    ['Pneumonia', Math.round(total * 0.11), 'Classified at the visit'],
-    ['Severe acute malnutrition', Math.round(total * 0.03), 'MUAC below 115 mm or classified SAM'],
-    ['Overdue immunizations found', Math.round(total * 0.07), 'Doses given the same day: 71%'],
+    ['Visits under 5 years', under5, 'All pediatric visits for children 0 to 59 months'],
+    ['Emergency-flagged visits', h.reduce((a, d) => a + d.emergency, 0), 'From signed visit flags'],
+    ['Signed visits (14 days)', total, 'Real records on this device only'],
+    ['Patients registered', state.patients.length, 'No sample patients are loaded'],
+    ['Open alerts', state.alerts.filter((a) => a.status === 'new').length, 'Notifiable diseases and critical results'],
   ];
   return (
     <div className="pb-24">
@@ -87,23 +84,18 @@ export default function Dashboards() {
           <div className="flex flex-wrap items-baseline gap-x-10 gap-y-2">
             <h2 className="font-medium w-full">Visits per day</h2>
             <p><span className="num text-vital">{total}</span> <span className="text-ink-soft">visits</span></p>
-            <p><span className="num text-vital">{median}</span> <span className="text-ink-soft">min median wait</span></p>
+            <p><span className="num text-vital">{state.patients.length}</span> <span className="text-ink-soft">patients registered</span></p>
             <p><span className="num text-vital">{today.filter((x) => x.step !== 'done').length}</span> <span className="text-ink-soft">in clinic now</span></p>
           </div>
           <div className="mt-4"><Bars data={h} /></div>
-          <p className="text-xs text-ink-faint mt-1"><span className="inline-block h-2 w-2 me-1" style={{ background: '#C8102E' }} />Emergency share of each day. The clinic is closed on Fridays.</p>
+          <p className="text-xs text-ink-faint mt-1"><span className="inline-block h-2 w-2 me-1" style={{ background: '#C8102E' }} />Emergency-flagged share of each day, from signed visits.</p>
         </section>
         <section className="card p-5">
-          <h2 className="font-medium">Where the wait is</h2>
-          <ul className="mt-4 space-y-4">
-            {stepWait.map(([l, m]) => (
-              <li key={l}>
-                <div className="flex justify-between text-sm"><span>{l}</span><span className="num">{m} min</span></div>
-                <div className="mt-1 h-2 bg-paper-grid"><div className="h-2" style={{ width: `${(m / 60) * 100}%`, background: m > 30 ? '#D97000' : PEN }} /></div>
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm text-ink-soft mt-4">Most of the wait is between triage and the clinician. A second clinician from 9 to 11 would cut it most.</p>
+          <h2 className="font-medium">Clinic queue now</h2>
+          {today.filter((x) => x.step !== 'done').length === 0
+            ? <p className="text-sm text-ink-soft mt-3">لا مرضى في العيادة الآن. سجّل أول مريض وابدأ زيارة لتظهر الأرقام الحقيقية هنا.</p>
+            : <ul className="mt-4 space-y-3">{['triage','waiting','consult'].map((step) => (
+              <li key={step} className="flex justify-between text-sm"><span className="capitalize">{step}</span><span className="num font-medium">{today.filter((x) => x.step === step).length}</span></li>))}</ul>}
         </section>
         <section className="card lg:col-span-2">
           <h2 className="font-medium px-5 pt-5">Pediatric indicators</h2>
@@ -133,7 +125,7 @@ export default function Dashboards() {
                   <td className="px-5 py-3 text-end">{a.status === 'new' ? <button className="text-pen font-medium" onClick={() => dispatch({ type: 'alertSeen', id: a.id })}>Mark reported</button> : <span className="text-ink-faint">Reported</span>}</td>
                 </tr>
               ))}
-              {!state.alerts.length && <tr className="border-t border-rule"><td className="px-5 py-4 text-ink-soft">No alerts. Sign a visit classified as measles to see one.</td></tr>}
+              {!state.alerts.length && <tr className="border-t border-rule"><td className="px-5 py-4 text-ink-soft">No alerts yet.</td></tr>}
             </tbody>
           </table>
         </section>

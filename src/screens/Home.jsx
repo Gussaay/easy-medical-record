@@ -16,7 +16,7 @@ function Tile({ to, icon, label, value, hint, tone }) {
   const body = (
     <div className="card p-4 h-full hover:border-pen/40 hover:shadow-pop transition-shadow">
       <div className="flex items-center justify-between">
-        <span className="h-9 w-9 rounded-lg bg-pen-wash text-pen grid place-items-center"><Icon name={icon} className="h-[18px] w-[18px]" /></span>
+        <span className="h-11 w-11 rounded-full bg-pen-wash text-pen grid place-items-center"><Icon name={icon} className="h-[18px] w-[18px]" /></span>
         {to && <Icon name="chevron" className="h-4 w-4 text-ink-faint rtl:rotate-180" />}
       </div>
       <div className={`num mt-3 text-[28px] leading-none font-medium ${color}`}>{value}</div>
@@ -54,20 +54,34 @@ export default function Home() {
   return (
     <div className="pb-24">
       <PageHead eyebrow={`${new Date().toLocaleDateString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${loc?.name}`} title={`${hello}, ${user.name.replace(/^Dr\. /, 'Dr. ').split(' ').slice(0, 2).join(' ')}`}>
-        {can(user, 'patient.register') && <Link className="btn-pen" to="/patients?new=1"><Icon name="plus" className="h-4 w-4" />Register patient</Link>}
-        {names && <Link className="btn-line" to="/flow">Open clinic flow</Link>}
+        {can(user, 'patient.register') && <Link className="btn-pen" to="/patients?new=1"><Icon name="plus" className="h-4 w-4" />تسجيل مريض</Link>}
+        {names && <Link className="btn-line" to="/flow">سير العيادة</Link>}
       </PageHead>
 
+
+      {state.patients.length === 0 && (
+        <div className="px-5 md:px-8 mb-4">
+          <div className="rounded-[28px] bg-gradient-to-l from-[#2457F5] to-[#123a9e] p-6 text-white shadow">
+            <h2 className="text-xl font-bold">عيادتك جاهزة — من غير أي بيانات تجريبية</h2>
+            <p className="text-sm text-blue-100 mt-1">ابدأ بتسجيل أول طفل، وبعدها المواعيد وسير العيادة والتواصل الآمن حيشتغلوا على بيانات حقيقية محفوظة على هذا الجهاز.</p>
+            <div className="flex flex-wrap gap-2 mt-4">
+              <Link className="rounded-full bg-white text-[#123a9e] font-bold px-5 h-11 grid place-items-center" to="/patients?new=1">تسجيل أول مريض</Link>
+              <Link className="rounded-full bg-white/15 text-white font-bold px-5 h-11 grid place-items-center" to="/connect">تواصل آمن</Link>
+              <Link className="rounded-full bg-white/15 text-white font-bold px-5 h-11 grid place-items-center" to="/appointments">المواعيد</Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="px-5 md:px-8 mb-4">
         <input className="input w-full py-3 text-base" value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="🔎 بحث فوري: مريض، تشخيص، دواء، ملاحظة…" aria-label="Smart search" />
+          placeholder="بحث فوري: مريض، تشخيص، دواء، ملاحظة…" aria-label="Smart search" />
         {hits.length > 0 && (
-          <ul className="mt-2 divide-y divide-rule rounded-xl border border-rule bg-white">
+          <ul className="mt-2 divide-y divide-rule rounded-[20px] border border-rule bg-paper-sheet overflow-hidden">
             {hits.map((h, i) => (
               <li key={i}>
-                <Link to={`/patients/${h.patientId}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-slate-50">
+                <Link to={`/patients/${h.patientId}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-paper-raised">
                   <span className="badge-pen">{h.kind}</span>
                   <span className="font-medium">{h.title}</span>
                   <span className="text-ink-faint">{h.patientName}{h.detail ? ` · ${h.detail}` : ''}</span>
@@ -79,12 +93,12 @@ export default function Home() {
       </div>
 
       <div className="px-5 md:px-8 grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-        <Tile to="/flow" icon="flow" label="In clinic now" value={inClinic.length} hint={emergencies ? `${emergencies} emergency` : 'No emergencies'} tone={emergencies ? 'red' : ''} />
-        <Tile to="/flow" icon="stethoscope" label="Waiting for a clinician" value={inClinic.filter((x) => x.step === 'waiting').length} hint={`${inClinic.filter((x) => x.step === 'triage' || x.step === 'checkin').length} before triage`} />
-        <Tile to="/wards" icon="bed" label="Inpatients" value={inpatients} hint={requests ? `${requests} waiting for a bed` : 'No requests'} tone={requests ? 'amber' : ''} />
-        <Tile to="/lab" icon="flask" label="Lab tests open" value={labNew.length} hint={labStat ? `${labStat} urgent` : 'None urgent'} tone={labStat ? 'amber' : ''} />
-        <Tile to="/pharmacy" icon="pill" label="To dispense" value={rx} hint="Signed prescriptions" />
-        <Tile to="/appointments" icon="calendar" label="Appointments today" value={appts.length} hint={`${appts.filter((a) => a.status === 'arrived').length} arrived`} />
+        <Tile to="/flow" icon="flow" label="في العيادة الآن" value={inClinic.length} hint={emergencies ? `${emergencies} طارئ` : 'لا طوارئ'} tone={emergencies ? 'red' : ''} />
+        <Tile to="/flow" icon="stethoscope" label="بانتظار الطبيب" value={inClinic.filter((x) => x.step === 'waiting').length} hint={`${inClinic.filter((x) => x.step === 'triage' || x.step === 'checkin').length} قبل الفرز`} />
+        <Tile to="/wards" icon="bed" label="داخلي" value={inpatients} hint={requests ? `${requests} بانتظار سرير` : 'لا طلبات إدخال'} tone={requests ? 'amber' : ''} />
+        <Tile to="/lab" icon="flask" label="تحاليل مفتوحة" value={labNew.length} hint={labStat ? `${labStat} عاجل` : 'لا عاجل'} tone={labStat ? 'amber' : ''} />
+        <Tile to="/pharmacy" icon="pill" label="لصرف الأدوية" value={rx} hint="روشتات موقعة" />
+        <Tile to="/appointments" icon="calendar" label="مواعيد اليوم" value={appts.length} hint={`${appts.filter((a) => a.status === 'arrived').length} وصلوا`} />
       </div>
 
 
@@ -96,7 +110,7 @@ export default function Home() {
             <Card title="حجوزات النهارده · Today's bookings" icon="calendar" pad={false}>
               <div className="grid grid-cols-3 divide-x divide-rule text-center">
                 <div className="py-3"><div className="num text-2xl font-medium">{todayAppts.length}</div><div className="text-xs text-ink-faint">حجز النهارده</div></div>
-                <div className="py-3"><div className="num text-2xl font-medium text-teal-700">{online}</div><div className="text-xs text-ink-faint">حجز أونلاين</div></div>
+                <div className="py-3"><div className="num text-2xl font-medium text-pen">{online}</div><div className="text-xs text-ink-faint">حجز أونلاين</div></div>
                 <div className="py-3"><div className="num text-2xl font-medium">{todayAppts.filter((a) => a.status === 'arrived').length}</div><div className="text-xs text-ink-faint">وصلوا</div></div>
               </div>
               {todayAppts.length > 0 && (

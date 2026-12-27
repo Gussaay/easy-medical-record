@@ -55,7 +55,7 @@ export default function Portal() {
     <main dir="rtl" className="mx-auto max-w-2xl px-4 py-6 space-y-4">
       <header className="rounded-3xl bg-gradient-to-l from-pen to-pen-deep p-6 text-white shadow">
         <h1 className="text-2xl font-bold">بوابة المريض</h1>
-        <p className="text-sm text-violet-100 mt-1">احجز استشارتك، ارفع الصور والتحاليل، وتابع الوصفات والتقارير من مكان واحد.</p>
+        <p className="text-sm text-blue-100 mt-1">احجز استشارتك، ارفع الصور والتحاليل، وتابع الوصفات والتقارير من مكان واحد.</p>
         <ol className="mt-4 flex justify-between text-[11px] sm:text-xs">
           {STEPS.map((s, i) => (
             <li key={s} className="flex flex-col items-center gap-1">
