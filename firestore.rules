@@ -30,8 +30,45 @@ service cloud.firestore {
     }
 
     match /staff/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || hasRole('facility_admin'));
-      allow write: if false; // Cloud Function only
+      allow read: if signedIn() && request.auth.uid == uid;
+      // A clinic owner creates/updates only their OWN profile. Access to a
+      // clinic's data is governed by clinics/{id}.members below, never by
+      // self-declared facilities, so this cannot grant another clinic's data.
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.facilities is list && request.resource.data.facilities.size() <= 20;
+      allow delete: if false;
+    }
+
+    // Clinic accounts (physical/virtual). Members only; owner manages members.
+    function clinicMember(clinicId) {
+      return signedIn() && exists(/databases/$(database)/documents/clinics/$(clinicId))
+        && request.auth.uid in get(/databases/$(database)/documents/clinics/$(clinicId)).data.members;
+    }
+    match /clinics/{clinicId} {
+      allow read: if clinicMember(clinicId);
+      allow create: if signedIn() && !request.auth.token.firebase.sign_in_provider.matches('anonymous')
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.type in ['physical', 'virtual'];
+      allow update: if clinicMember(clinicId)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if false;
+      match /departments/{id} { allow read, write: if clinicMember(clinicId); }
+      match /doctors/{id} { allow read, write: if clinicMember(clinicId); }
+    }
+
+    // Secure-contact threads. Doc id embeds the invite token
+    // ({threadId}.{token}): a guardian reaches only the thread whose link
+    // they hold. Clinic staff list by clinicId — membership required.
+    // No public list/read of patient data: get needs the full doc id.
+    match /connectThreads/{docId} {
+      allow get: if signedIn();
+      allow list: if signedIn() && clinicMember(resource.data.clinicId);
+      allow create: if signedIn();
+      allow update: if signedIn()
+        && request.resource.data.token == resource.data.token
+        && request.resource.data.id == resource.data.id;
+      allow delete: if false;
     }
 
     match /facilities/{id} {
@@ -182,7 +219,8 @@ service cloud.firestore {
     // (staff/{uid} above already governs profiles: read your own, writes
     // only through an administrator.)
     match /facilities/{facilityId}/state/{key} {
-      allow read, write: if atFacility(facilityId);
+      // facilityId == clinicId; only that clinic's members.
+      allow read, write: if clinicMember(facilityId);
     }
 
     // Telemedicine visit line (src/lib/firestoreChannel.js). The clinician

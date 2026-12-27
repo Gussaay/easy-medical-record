@@ -47,7 +47,7 @@ export default function Settings() {
         <button className="btn-line" onClick={() => dispatch({ type: 'reset' })}>مسح البيانات المحلية</button>
       </PageHead>
       <div className="px-5 md:px-8">
-        <Tabs value={tab} onChange={(t) => nav(`/settings/${t}`)} tabs={[['roles', 'Roles and permissions'], ['concepts', 'Concept dictionary'], ['forms', 'Form builder'], ['locations', 'Locations'], ['providers', 'Providers'], ['audit', 'Audit log'], ['system', 'System']]} />
+        <Tabs value={tab} onChange={(t) => nav(`/settings/${t}`)} tabs={[['clinics', 'عياداتي'], ['roles', 'Roles and permissions'], ['concepts', 'Concept dictionary'], ['forms', 'Form builder'], ['locations', 'Locations'], ['providers', 'Providers'], ['audit', 'Audit log'], ['system', 'System']]} />
       </div>
       <div className="px-5 md:px-8 mt-5">
         {tab === 'roles' && <Roles />}
@@ -64,6 +64,7 @@ export default function Settings() {
             )}
           </section>
         )}
+        {tab === 'clinics' && <Clinics state={state} dispatch={dispatch} />}
         {tab === 'system' && <System state={state} dispatch={dispatch} />}
       </div>
     </div>
@@ -208,6 +209,54 @@ function Providers({ staff }) {
   );
 }
 
+function Clinics({ state, dispatch }) {
+  const [name, setName] = useState(''); const [type, setType] = useState('physical');
+  const [dept, setDept] = useState(''); const [docName, setDocName] = useState(''); const [spec, setSpec] = useState('');
+  const clinics = state.clinics || []; const active = clinics.find((c) => c.id === state.activeClinicId) || clinics[0];
+  return (
+    <div className="space-y-6 max-w-3xl" dir="rtl">
+      <section className="card p-5">
+        <h2 className="card-title mb-1">عياداتي — واقعية وافتراضية</h2>
+        <p className="text-sm text-ink-soft mb-3">كل عيادة بحسابها وتفاصيلها وأقسامها وأطبائها. تُحفظ على الجهاز فوراً وتتزامن مع Firestore عند تسجيل الدخول بحساب العيادة.</p>
+        {clinics.length === 0 && <p className="text-sm text-ink-faint mb-3">لا عيادات بعد — أضف أول عيادة.</p>}
+        <div className="space-y-2 mb-4">
+          {clinics.map((c) => (
+            <button key={c.id} onClick={() => dispatch({ type: 'setActiveClinic', id: c.id })} className={`w-full text-start rounded-3xl border p-4 ${active?.id === c.id ? 'border-pen bg-pen-wash' : 'border-rule bg-paper-sheet'}`}>
+              <b>{c.type === 'virtual' ? '📹 عيادة افتراضية' : '🏥 عيادة واقعية'} — {c.name}</b>
+              <span className="block text-xs text-ink-soft">{(state.departments || []).filter((d) => d.clinicId === c.id).length} قسم · {(state.doctors || []).filter((d) => d.clinicId === c.id).length} طبيب{c.address ? ` · ${c.address}` : ''}{c.hours ? ` · ${c.hours}` : ''}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input className="field flex-1 min-w-[180px]" placeholder="اسم العيادة" value={name} onChange={(e) => setName(e.target.value)} />
+          <button type="button" className={type === 'physical' ? 'btn-pen' : 'btn-line'} onClick={() => setType('physical')}>🏥 واقعية</button>
+          <button type="button" className={type === 'virtual' ? 'btn-pen' : 'btn-line'} onClick={() => setType('virtual')}>📹 افتراضية</button>
+          <button className="btn-pen" disabled={!name.trim()} onClick={() => { dispatch({ type: 'addClinic', clinic: { name: name.trim(), type } }); setName(''); }}>＋ إضافة عيادة</button>
+        </div>
+      </section>
+      {active && (
+        <section className="card p-5">
+          <h2 className="card-title mb-3">أقسام وأطباء: {active.name}</h2>
+          <div className="flex flex-wrap gap-2 mb-2">
+            {(state.departments || []).filter((d) => d.clinicId === active.id).map((d) => <span key={d.id} className="badge-pen">{d.name}</span>)}
+            {(state.doctors || []).filter((d) => d.clinicId === active.id).map((d) => <span key={d.id} className="badge-gray">د. {d.name}{d.specialty ? ` — ${d.specialty}` : ''}</span>)}
+          </div>
+          <div className="flex flex-wrap gap-2 mb-2">
+            <input className="field flex-1 min-w-[160px]" placeholder="اسم القسم (أطفال، باطنية…)" value={dept} onChange={(e) => setDept(e.target.value)} />
+            <button className="btn-line" disabled={!dept.trim()} onClick={() => { dispatch({ type: 'addDepartment', department: { clinicId: active.id, name: dept.trim() } }); setDept(''); }}>＋ قسم</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input className="field flex-1 min-w-[160px]" placeholder="اسم الطبيب" value={docName} onChange={(e) => setDocName(e.target.value)} />
+            <input className="field flex-1 min-w-[140px]" placeholder="التخصص" value={spec} onChange={(e) => setSpec(e.target.value)} />
+            <button className="btn-line" disabled={!docName.trim()} onClick={() => { dispatch({ type: 'addDoctor', doctor: { clinicId: active.id, name: docName.trim(), specialty: spec.trim() } }); setDocName(''); setSpec(''); }}>＋ طبيب</button>
+          </div>
+          {active.type === 'virtual' && <p className="text-sm text-ink-soft mt-3">العيادة الافتراضية تعتمد على «تواصل آمن»: فيديو وكتابة وصور بموافقة العيادة.</p>}
+        </section>
+      )}
+    </div>
+  );
+}
+
 function System({ state, dispatch }) {
   const size = new Blob([JSON.stringify(state)]).size;
   const [fname, setFname] = useState(state.facilityName || '');
@@ -233,7 +282,7 @@ function System({ state, dispatch }) {
       </section>
       <section className="card p-5">
         <h2 className="card-title mb-2">Production mode (real data)</h2>
-        <p className="text-sm text-ink-soft">Local mode keeps the clinic’s real records on this device only. Production mode signs staff in with Firebase Auth and mirrors the clinic’s data to Firestore, so it is backed up and shared between devices. Turning it on needs the one-time Firebase setup (Authentication → Email/Password and Anonymous on, Firestore created, these rules deployed) — then each person needs an Auth account and a matching staff profile document.</p>
+        <p className="text-sm text-ink-soft">Local mode keeps the clinic’s real records on this device only. Production mode signs staff in with Firebase Auth and mirrors the clinic’s data to Firestore, so it is backed up and shared between devices. One-time Firebase setup: Authentication → Email/Password + Anonymous on, Firestore created, firestore.rules deployed. Then create the clinic account from the sign-in screen (عيادة جديدة).</p>
         {productionMode ? (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <span className="badge-green">Production on</span>

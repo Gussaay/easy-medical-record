@@ -12,6 +12,7 @@
 // (src/data/store.jsx) runs without touching Firebase.
 
 import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore } from 'firebase/firestore';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyCntSdylj3C_zj-iWuqCM-RQ-6pZ5cmMIA',
@@ -23,3 +24,14 @@ export const firebaseConfig = {
 };
 
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+// Offline-first: every write lands in the on-device persistent cache first
+// (his standing rule: save on-device immediately, then sync), Firestore
+// replays it when the connection returns. Multi-tab safe.
+let _db = null;
+export function db() {
+  if (!_db) {
+    try { _db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+    catch { _db = getFirestore(app); }
+  }
+  return _db;
+}

@@ -14,6 +14,7 @@ export const SLICES = [
   'conditions', 'orders', 'results', 'dispenses', 'admissions', 'enrollments',
   'notes', 'attachments', 'lists', 'stock', 'telemed', 'alerts', 'charges',
   'vaccineLog', 'obs', 'audit', 'facilityName', 'visitFee',
+  'clinics', 'departments', 'doctors', 'activeClinicId',
 ];
 
 /** The parts of state that belong in the cloud (device-local settings stay home). */
