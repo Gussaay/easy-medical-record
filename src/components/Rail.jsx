@@ -42,9 +42,9 @@ const allowed = (user, need) => !need || (Array.isArray(need) ? need.some((n) =>
 /** The mark: a rising curve on a soft square. */
 export const Mark = ({ className = 'h-8 w-8' }) => (
   <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-    <rect width="32" height="32" rx="9" fill="#344AD6" />
+    <rect width="32" height="32" rx="9" fill="#2457F5" />
     <path d="M8 22c3-.6 4.6-4.5 7-7.2S19.6 10.4 24 9.6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
-    <circle cx="24" cy="9.6" r="2.2" fill="#9FE3D4" />
+    <circle cx="24" cy="9.6" r="2.2" fill="#7AA2FF" />
   </svg>
 );
 
@@ -54,7 +54,8 @@ function SideNav({ onNavigate }) {
   const pendingLab = state.orders.filter((o) => o.kind === 'lab' && o.fulfillment === 'new').length;
   const pendingRx = state.orders.filter((o) => o.kind === 'drug' && o.status === 'active' && o.fulfillment === 'new').length;
   const requests = state.admissions.filter((a) => a.status === 'requested').length;
-  const counts = { '/lab': pendingLab, '/pharmacy': pendingRx, '/wards': requests, '/flow': state.tickets.filter((x) => x.step !== 'done').length };
+  let connectUnread = 0; try { connectUnread = JSON.parse(localStorage.getItem('emr-connect-threads') || '[]').reduce((a, t) => a + (t.unreadClinic || 0) + (t.status === 'pending' && t.guardianName ? 1 : 0), 0); } catch { /* ignore */ }
+  const counts = { '/lab': pendingLab, '/pharmacy': pendingRx, '/wards': requests, '/flow': state.tickets.filter((x) => x.step !== 'done').length, '/connect': connectUnread };
   return (
     <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
       {NAV.map(([group, items]) => {
@@ -65,7 +66,7 @@ function SideNav({ onNavigate }) {
             <div className="eyebrow px-3 mb-1.5">{t(`nav_${group}`)}</div>
             {vis.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={onNavigate}
-                className={({ isActive }) => `group flex items-center gap-3 rounded-lg px-3 h-9 text-[14px] ${isActive ? 'bg-pen-wash text-pen font-medium' : 'text-ink-soft hover:bg-paper-grid hover:text-ink'}`}>
+                className={({ isActive }) => `group flex items-center gap-3 rounded-full px-3 h-10 text-[14px] ${isActive ? 'bg-pen text-white font-bold shadow-sm' : 'text-ink-soft hover:bg-pen-wash hover:text-ink'}`}>
                 <Icon name={n.icon} className="h-[18px] w-[18px]" />
                 <span className="flex-1 truncate">{t(n.key)}</span>
                 {counts[n.to] > 0 && <span className="num text-[11px] rounded-full bg-paper-grid group-[.active]:bg-pen/10 px-1.5 min-w-[20px] text-center text-ink-soft">{counts[n.to]}</span>}
@@ -120,7 +121,7 @@ function OfflineNote() {
   return (
     <div className="px-5 py-3 border-t border-rule text-xs text-ink-faint flex items-center gap-2">
       <span className={`h-2 w-2 rounded-full ${on ? 'bg-triage-routine' : 'bg-triage-priority'}`} />
-      {on ? 'Online. Changes sync as you work.' : 'Offline. Changes are saved and sync later.'}
+      {on ? 'متصل. البيانات محفوظة على هذا الجهاز.' : 'غير متصل. التغييرات محفوظة على الجهاز.'}
     </div>
   );
 }
@@ -232,15 +233,13 @@ export function BottomNav() {
     facility_admin: ['/settings', '/reports', '/patients'],
     template_approver: ['/settings', '/patients', '/flow'],
   };
-  const role = user.roles.find((r) => picks[r]);
-  const rest = (role ? picks[role] : ['/flow', '/patients', '/appointments'])
+  const items = ['/', '/patients', '/connect', '/appointments', '/settings']
     .map((to) => all.find((n) => n.to === to))
     .filter((n) => n && allowed(user, n.need));
-  const items = [all[0], ...rest].slice(0, 4);
   return (
     <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-sheet/95 backdrop-blur border-t border-rule flex justify-around h-16 pb-[env(safe-area-inset-bottom)]">
       {items.map((n) => (
-        <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => `flex flex-col items-center justify-center gap-1 flex-1 text-[11px] ${isActive ? 'text-pen' : 'text-ink-soft'}`}>
+        <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => `flex flex-col items-center justify-center gap-1 flex-1 text-[11px] ${isActive ? 'text-pen font-bold' : 'text-ink-soft'}`}>
           <Icon name={n.icon} />{t(n.key)}
         </NavLink>
       ))}

@@ -65,7 +65,7 @@ export function PageHead({ title, children, sub, eyebrow }) {
     <header className="flex flex-wrap items-end justify-between gap-4 px-5 md:px-8 pt-7 pb-5">
       <div className="min-w-0">
         {eyebrow && <div className="eyebrow mb-1">{eyebrow}</div>}
-        <h1 className="text-[24px] md:text-[26px] font-medium tracking-tight leading-tight">{title}</h1>
+        <h1 className="text-[24px] md:text-[28px] font-bold leading-tight">{title}</h1>
         {sub && <p className="text-ink-soft text-sm mt-1">{sub}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
@@ -100,7 +100,7 @@ export function Card({ title, action, children, className = '', pad = true, icon
 export function Empty({ icon = 'note', title, children, action }) {
   return (
     <div className="flex flex-col items-center text-center py-10 px-6">
-      <div className="h-11 w-11 rounded-xl bg-paper-grid grid place-items-center text-ink-faint"><Icon name={icon} /></div>
+      <div className="h-[72px] w-[72px] rounded-full bg-pen-wash grid place-items-center text-pen"><Icon name={icon} /></div>
       {title && <p className="mt-3 font-medium">{title}</p>}
       {children && <p className="mt-1 text-sm text-ink-soft max-w-xs">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -122,7 +122,7 @@ export function Stat({ label, value, hint, tone, icon, to }) {
   );
 }
 
-const TONES = ['#344AD6', '#0E8A7A', '#B5517A', '#B36B00', '#5B5BD6', '#2F7FB8'];
+const TONES = ['linear-gradient(135deg,#2457F5,#7AA2FF)', 'linear-gradient(135deg,#123A9E,#3A68F7)', 'linear-gradient(135deg,#0A6B50,#14B88A)', 'linear-gradient(135deg,#B45309,#E88B2E)'];
 export function Avatar({ name = '', size = 40, sex }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const tone = TONES[(name.charCodeAt(0) + name.length) % TONES.length];

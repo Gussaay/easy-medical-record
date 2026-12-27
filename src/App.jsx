@@ -30,7 +30,7 @@ function ProdGate() {
         <label className="block text-sm">Password<input type="password" required className="field mt-1" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         {error && <p role="alert" className="text-sm text-triage-emergency">{error}</p>}
         <button className="btn-pen w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button type="button" className="btn-ghost w-full text-sm" onClick={() => { setProductionMode(false); window.location.reload(); }}>Back to the demo</button>
+        <button type="button" className="btn-ghost w-full text-sm" onClick={() => { setProductionMode(false); window.location.reload(); }}>المتابعة على هذا الجهاز</button>
       </form>
     </div>
   );
@@ -95,7 +95,7 @@ function Shell() {
       <IconRail />
       <div className="flex-1 min-w-0 pb-16 md:pb-0">
         <TopBar onMenu={() => setMenu(true)} onSearch={() => setSearch(true)} />
-        <div className="bg-pen-wash/60 text-pen text-xs px-5 md:px-8 py-1.5">{t('demoNote')}</div>
+        <div className="bg-pen-wash/70 text-pen-deep text-xs px-5 md:px-8 py-1.5">{t('demoNote')}</div>
         <CriticalBanner />
         <Routes>
           <Route path="/" element={<Home />} />

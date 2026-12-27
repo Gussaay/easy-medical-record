@@ -20,14 +20,14 @@ module.exports = {
         band: { boy: '#DCEAF7', girl: '#F7DDE8' },
       },
       fontFamily: {
-        sans: ['"Readex Pro Variable"', '"Readex Pro"', 'system-ui', 'sans-serif'],
+        sans: ['Rubik', 'Manrope', '"Readex Pro Variable"', '"Readex Pro"', 'system-ui', 'sans-serif'],
       },
       fontSize: {
         vital: ['2.25rem', { lineHeight: '1', fontWeight: '300' }],
       },
-      borderRadius: { slip: '10px' },
+      borderRadius: { slip: '20px', card: '28px', bubble: '20px' },
       boxShadow: {
-        soft: '0 1px 2px rgb(16 24 40 / .04), 0 1px 3px rgb(16 24 40 / .05)',
+        soft: '0 8px 24px rgb(18 58 158 / .08)',
         pop: '0 12px 32px -8px rgb(16 24 40 / .18), 0 4px 8px -4px rgb(16 24 40 / .08)',
       },
     },

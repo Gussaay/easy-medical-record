@@ -44,7 +44,7 @@ export default function Settings() {
   return (
     <div className="pb-24">
       <PageHead eyebrow="System" title={t('settings')} sub="How the clinic is set up: who can do what, what is recorded, and where.">
-        <button className="btn-line" onClick={() => dispatch({ type: 'reset' })}>Reset demo data</button>
+        <button className="btn-line" onClick={() => dispatch({ type: 'reset' })}>مسح البيانات المحلية</button>
       </PageHead>
       <div className="px-5 md:px-8">
         <Tabs value={tab} onChange={(t) => nav(`/settings/${t}`)} tabs={[['roles', 'Roles and permissions'], ['concepts', 'Concept dictionary'], ['forms', 'Form builder'], ['locations', 'Locations'], ['providers', 'Providers'], ['audit', 'Audit log'], ['system', 'System']]} />
@@ -202,7 +202,7 @@ function Providers({ staff }) {
     <section className="card">
       <div className="card-head"><h2 className="card-title">Providers and users</h2><span className="text-xs text-ink-faint">Invitations and role changes go through a server function in production.</span></div>
       <table className="tbl"><thead><tr><th>Name</th><th>Roles</th><th className="hidden md:table-cell">Facilities</th></tr></thead>
-        <tbody>{staff.map((s) => <tr key={s.uid}><td><span className="flex items-center gap-2.5"><Avatar name={s.name} size={30} /><span className="font-medium">{s.name}</span></span></td><td><div className="flex flex-wrap gap-1">{s.roles.map((r) => <span key={r} className="badge-pen capitalize">{r.replace('_', ' ')}</span>)}</div></td><td className="hidden md:table-cell text-ink-soft">{s.facilities.length ? 'Al Amal Children’s Clinic' : 'Aggregates only'}</td></tr>)}</tbody>
+        <tbody>{staff.map((s) => <tr key={s.uid}><td><span className="flex items-center gap-2.5"><Avatar name={s.name} size={30} /><span className="font-medium">{s.name}</span></span></td><td><div className="flex flex-wrap gap-1">{s.roles.map((r) => <span key={r} className="badge-pen capitalize">{r.replace('_', ' ')}</span>)}</div></td><td className="hidden md:table-cell text-ink-soft">{s.facilities.length ? 'عيادة الأطفال' : 'Aggregates only'}</td></tr>)}</tbody>
       </table>
     </section>
   );
@@ -223,7 +223,7 @@ function System({ state, dispatch }) {
       <section className="card p-5">
         <h2 className="card-title mb-3">Clinic branding and billing</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Clinic name (shown in the sidebar and on printed papers)"><input className="field" value={fname} onChange={(e) => setFname(e.target.value)} placeholder="Al Amal Children’s Clinic" /></Field>
+          <Field label="Clinic name (shown in the sidebar and on printed papers)"><input className="field" value={fname} onChange={(e) => setFname(e.target.value)} placeholder="عيادة الأطفال" /></Field>
           <Field label="Visit fee (0 = billing off)"><input type="number" min="0" className="field num" value={fee} onChange={(e) => setFee(e.target.value)} /></Field>
         </div>
         <div className="mt-4 flex gap-2">
@@ -233,7 +233,7 @@ function System({ state, dispatch }) {
       </section>
       <section className="card p-5">
         <h2 className="card-title mb-2">Production mode (real data)</h2>
-        <p className="text-sm text-ink-soft">Demo mode keeps made-up patients in this browser. Production mode signs staff in with Firebase Auth and mirrors the clinic’s data to Firestore, so it is backed up and shared between devices. Turning it on needs the one-time Firebase setup (Authentication → Email/Password and Anonymous on, Firestore created, these rules deployed) — then each person needs an Auth account and a matching staff profile document.</p>
+        <p className="text-sm text-ink-soft">Local mode keeps the clinic’s real records on this device only. Production mode signs staff in with Firebase Auth and mirrors the clinic’s data to Firestore, so it is backed up and shared between devices. Turning it on needs the one-time Firebase setup (Authentication → Email/Password and Anonymous on, Firestore created, these rules deployed) — then each person needs an Auth account and a matching staff profile document.</p>
         {productionMode ? (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <span className="badge-green">Production on</span>

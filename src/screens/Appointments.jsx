@@ -18,8 +18,8 @@ export default function Appointments() {
   const clinicians = staff.filter((s) => s.roles.includes('clinician'));
   return (
     <div className="pb-24">
-      <PageHead title={t('appointments')} sub={`${list.length} booked today · ${list.filter((a) => a.status === 'arrived').length} arrived`}>
-        {can(user, 'appointment.book') && <button className="btn-pen" onClick={() => setF({ patientId: state.patients[0].id, time: '14:00', clinician: clinicians[0].name, reason: '' })}>Book appointment</button>}
+      <PageHead title={t('appointments')} sub={`${list.length} موعد · ${list.filter((a) => a.status === 'arrived').length} وصلوا`}>
+        {can(user, 'appointment.book') && (state.patients.length ? <button className="btn-pen" onClick={() => setF({ patientId: state.patients[0].id, time: '14:00', clinician: clinicians[0]?.name || '', reason: '' })}>حجز موعد</button> : <Link className="btn-pen" to="/patients?new=1">سجّل مريضاً أولاً</Link>)}
       </PageHead>
       {f && (
         <form className="mx-5 md:mx-8 mb-6 border border-rule bg-paper-sheet rounded-slip p-5 grid gap-4 md:grid-cols-4"
@@ -31,7 +31,7 @@ export default function Appointments() {
           <div className="flex gap-2 md:col-span-4"><button className="btn-pen">Book appointment</button><button type="button" className="btn-line" onClick={() => setF(null)}>{t('cancel')}</button></div>
         </form>
       )}
-      <div className="px-5 md:px-8 max-w-3xl">
+      <div className="px-5 md:px-8 max-w-3xl">{!list.length && <div className="card p-8 text-center space-y-2"><p className="font-bold">لا مواعيد بعد</p><p className="text-sm text-ink-soft">احجز أول موعد بعد تسجيل المريض، أو شارك رابط الحجز من بوابة المريض.</p></div>}
         {hours.map((h) => (
           <section key={h} className="grid grid-cols-[64px_1fr] border-t border-rule">
             <h2 className="num text-ink-faint text-sm pt-3">{String(h).padStart(2, '0')}:00</h2>

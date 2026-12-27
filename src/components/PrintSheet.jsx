@@ -1,5 +1,5 @@
 import React from 'react';
-import { FACILITY } from '../demo/seed.js';
+import { FACILITY } from '../data/store.jsx';
 import { ageLabel } from '../lib/growth.js';
 
 // PrintSheet: the paper a family takes home — prescription, visit summary,

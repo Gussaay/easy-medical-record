@@ -58,7 +58,7 @@ export default function Book() {
           <div className="flex flex-wrap gap-2">
             {SERVICES.map((s) => (
               <button type="button" key={s} onClick={() => set('service', s)}
-                className={`rounded-full px-4 py-2 text-sm font-semibold ${form.service === s ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                className={`rounded-full px-4 py-2 text-sm font-semibold ${form.service === s ? 'bg-pen text-white' : 'bg-slate-100 text-slate-600'}`}>
                 {s}
               </button>
             ))}
@@ -74,7 +74,7 @@ export default function Book() {
               const isTaken = taken.has(slot);
               return (
                 <button type="button" key={slot} disabled={isTaken} onClick={() => set('time', slot)}
-                  className={`rounded-xl px-4 py-2 font-semibold tabular-nums ${isTaken ? 'bg-slate-100 text-slate-300 line-through' : form.time === slot ? 'bg-teal-700 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+                  className={`rounded-xl px-4 py-2 font-semibold tabular-nums ${isTaken ? 'bg-slate-100 text-slate-300 line-through' : form.time === slot ? 'bg-pen text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
                   {slot}
                 </button>
               );

@@ -1,7 +1,7 @@
 // store.jsx
 //
-// The data layer the screens talk to. In the demo it is a reducer kept in
-// localStorage. Phase 2 swaps the body of each action for a Firestore write
+// The data layer the screens talk to. It is a reducer kept in
+// localStorage on this device until Firestore rules/sync are deployed. Phase 2 swaps the body of each action for a Firestore write
 // (with the offline persistent cache, as in the Child Health app), and the
 // screens do not change. Every action also appends to an audit list, the way
 // the audit Cloud Function will.
@@ -11,7 +11,13 @@ import { newPackage, useSession } from '../lib/packages.js';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { isProductionMode } from '../lib/production.js';
 import { pushClinicState, subscribeClinicState, watchProdAuth } from '../lib/firestoreSync.js';
-import { PATIENTS, ENCOUNTERS, TICKETS, APPOINTMENTS, STAFF, FACILITY, VISITS, VITALS, CONDITIONS_SEED, ORDERS, RESULTS, ADMISSIONS, ENROLLMENTS, NOTES, LISTS, STOCK } from '../demo/seed.js';
+// No demo seed: the clinic starts empty and real records are added by staff.
+// Catalogues (drugs, lab tests, locations) live in demo/catalog.js — reference
+// data, not patients.
+export const FACILITY = { id: 'f1', name: 'عيادة الأطفال', clinics: [{ id: 'c-ped', name: 'Pediatrics OPD', specialty: 'pediatrics' }] };
+export const STAFF = [
+  { uid: 'u-clinic', name: 'د. قصي', roles: ['clinic_lead', 'clinician', 'receptionist', 'nurse', 'lab_tech', 'pharmacist', 'facility_admin', 'template_approver'], facilities: ['f1'] },
+];
 import { takeFromBatches, drugById, testById, resultFlags } from '../lib/orders.js';
 import { nextStep, effectiveLevel } from '../lib/triage.js';
 import { createSession } from '../lib/telemed.js';
@@ -19,21 +25,10 @@ import { makeMrn, mergePatients } from '../lib/identity.js';
 import { toObservations, notifiableHits } from '../lib/templateEngine.js';
 import ped from '../templates/pediatrics.v1.json';
 
-const KEY = 'emr-demo-v3';
-// Allergy details the OpenMRS allergy widget records: category, severity, reactions.
-const ALLERGY_DETAILS = {
-  p1: [{ allergen: 'Penicillin', category: 'drug', severity: 'severe', reactions: ['Hives', 'Wheeze'], note: 'After amoxicillin at 9 months.' }],
-  p4: [{ allergen: 'Peanut', category: 'food', severity: 'moderate', reactions: ['Rash', 'Swelling'] }],
-  p11: [{ allergen: 'Sulfa', category: 'drug', severity: 'mild', reactions: ['Rash'] }],
-};
-const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd', facilityName: '', visitFee: 0, charges: [], foodLadders: [], packages: [] };
-const fresh = () => ({
-  ...EMPTY,
-  patients: PATIENTS.map((p) => ({ ...p, allergyDetails: ALLERGY_DETAILS[p.id] || [] })),
-  encounters: ENCOUNTERS, tickets: TICKETS, appointments: APPOINTMENTS,
-  visits: VISITS, vitals: VITALS, conditions: CONDITIONS_SEED, orders: ORDERS, results: RESULTS, admissions: ADMISSIONS, enrollments: ENROLLMENTS, notes: NOTES, lists: LISTS, stock: STOCK,
-  audit: [], userId: 'u-doc', lang: 'en',
-});
+const KEY = 'emr-clinic-v1'; // new key: old demo localStorage is never loaded
+const EMPTY = { telemed: [], obs: [], alerts: [], visits: [], vitals: [], conditions: [], orders: [], results: [], dispenses: [], admissions: [], enrollments: [], notes: [], attachments: [], lists: [], stock: [], vaccineLog: [], theme: 'light', locationId: 'loc-opd', facilityName: '', visitFee: 0, charges: [], foodLadders: [], packages: [], encounters: [], tickets: [], appointments: [], patients: [] };
+// Real clinic start: no sample patients, visits, orders or counts.
+const fresh = () => ({ ...EMPTY, audit: [], userId: 'u-clinic', lang: 'ar' });
 
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.patients ? { ...EMPTY, ...s } : fresh(); } catch { return fresh(); }
@@ -242,7 +237,7 @@ export function StoreProvider({ children }) {
   }, []);
 
   // Phase 2 (lib/production.js + lib/firestoreSync.js): in production mode
-  // the signed-in staff profile replaces the demo role switcher, local
+  // the signed-in staff profile is used, local
   // changes mirror up to Firestore, and other devices' changes merge in.
   const [prod, setProd] = useState(null);
   const productionMode = isProductionMode();
