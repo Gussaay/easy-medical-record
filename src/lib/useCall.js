@@ -50,7 +50,8 @@ export function useCall(channelRef, role) {
     p.ontrack = (e) => setRemote(e.streams[0]);
     p.onconnectionstatechange = () => {
       if (p.connectionState === 'connected') { setState('live'); setStartedAt(Date.now()); }
-      if (p.connectionState === 'failed') { setError('The connection dropped. Try the call again, or continue by text.'); setState('error'); }
+      if (p.connectionState === 'failed') { setError('الاتصال وقع — الشبكة حاجبة المكالمة. جرّب تاني، أو مكالمة صوت، أو كمّل كتابة.'); setState('error'); }
+      if (p.connectionState === 'disconnected') { setTimeout(() => { if (pc.current === p && p.connectionState === 'disconnected') p.restartIce?.(); }, 3000); }
     };
     pc.current = p; return p;
   };
@@ -58,7 +59,18 @@ export function useCall(channelRef, role) {
   const flushIce = async () => { for (const c of pendingIce.current.splice(0)) await pc.current?.addIceCandidate(c).catch(() => {}); };
 
   // Clinician: ring the parent.
-  const ring = useCallback((m) => { modeRef.current = m; setMode(m); setError(''); setState('calling'); channelRef.current?.send('ring', { mode: m }); }, [channelRef]);
+  const ringTimer = useRef(null);
+  const stopRinging = () => { clearInterval(ringTimer.current); ringTimer.current = null; };
+  const ring = useCallback((m) => {
+    modeRef.current = m; setMode(m); setError(''); setState('calling');
+    // Repeat the ring: the guardian may open the link seconds later, and a
+    // single QoS0 message can be missed. Stop on ready/declined/hangup.
+    let tries = 0;
+    const sendRing = () => { channelRef.current?.send('ring', { mode: m }); tries += 1;
+      if (tries >= 15) { stopRinging(); setError('مفيش رد — ولي الأمر ما فتحش الرابط أو ما ردش. جرّب تاني أو ابعت رسالة.'); setState('error'); } };
+    sendRing(); stopRinging(); ringTimer.current = setInterval(sendRing, 3000);
+  }, [channelRef]);
+  const decline = useCallback(() => { channelRef.current?.send('declined', { reason: 'declined' }); setState('ended'); }, [channelRef]);
 
   // Parent: accept the ring.
   const accept = useCallback(async () => {
@@ -66,7 +78,7 @@ export function useCall(channelRef, role) {
     catch (e) { setError(mediaError(e)); setState('error'); channelRef.current?.send('declined', { reason: e?.name }); }
   }, [channelRef]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hangup = useCallback((tell = true) => { if (tell) channelRef.current?.send('hangup'); cleanup(); setState('ended'); }, [channelRef, cleanup]);
+  const hangup = useCallback((tell = true) => { stopRinging(); if (tell) channelRef.current?.send('hangup'); cleanup(); setState('ended'); }, [channelRef, cleanup]);
 
   const toggleMute = () => { const a = stream.current?.getAudioTracks()[0]; if (a) { a.enabled = !a.enabled; setMuted(!a.enabled); } };
   const toggleCamera = () => { const v = stream.current?.getVideoTracks()[0]; if (v) { v.enabled = !v.enabled; setCameraOff(!v.enabled); } };
@@ -76,7 +88,7 @@ export function useCall(channelRef, role) {
     const { type, data } = msg;
     try {
       if (type === 'ring' && role === 'patient') { modeRef.current = data.mode; setMode(data.mode); setError(''); setState('ringing'); }
-      if (type === 'ready' && role === 'clinician') {
+      if (type === 'ready' && role === 'clinician') { stopRinging();
         setState('connecting');
         const s = stream.current || await getMedia(modeRef.current);
         const p = makePeer(s);
@@ -97,8 +109,8 @@ export function useCall(channelRef, role) {
         if (pc.current?.remoteDescription) await pc.current.addIceCandidate(data).catch(() => {});
         else pendingIce.current.push(data);
       }
-      if (type === 'declined' && role === 'clinician') { cleanup(); setError('The parent could not turn on the camera or microphone. Continue by text, or try a voice call.'); setState('error'); }
-      if (type === 'hangup') { cleanup(); setState('ended'); }
+      if (type === 'declined' && role === 'clinician') { stopRinging(); cleanup(); setError('The parent could not turn on the camera or microphone. Continue by text, or try a voice call.'); setState('error'); }
+      if (type === 'hangup') { stopRinging(); cleanup(); setState('ended'); }
     } catch (e) {
       setError(mediaError(e)); setState('error');
     }
@@ -106,7 +118,7 @@ export function useCall(channelRef, role) {
 
   useEffect(() => () => cleanup(), [cleanup]);
 
-  return { state, mode, error, local, remote, startedAt, muted, cameraOff, ring, accept, hangup, toggleMute, toggleCamera, onSignal };
+  return { state, mode, error, local, remote, startedAt, muted, cameraOff, ring, accept, decline, hangup, toggleMute, toggleCamera, onSignal };
 }
 
 /** Live captions from this device's microphone, where the browser offers it. */

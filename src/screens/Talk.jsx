@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { openVisitChannel } from '../lib/channel.js';
+import { pushThread, subscribeThread, mergeThreads } from '../lib/connectSync.js';
 import {
   loadThreads, saveThreads, tokenOk, canMessage, addMessage, makeThread,
   requestThread, markRead, setMessageStatus, addReaction, officeOpen,
   loadSettings, PRIVACY_LINE_AR, PRIVACY_LINE_EN,
 } from '../lib/connect.js';
 import { ChatBox, EmergencyStrip, Avatar } from './Connect.jsx';
+import { useCall } from '../lib/useCall.js';
+import { CallOverlay } from '../components/CallStage.jsx';
 
 // Guardian side of «تواصل آمن»: opens from the clinic's invite link/QR.
 // No phone number is asked or shown. Nothing can be sent until the clinic
@@ -69,6 +72,9 @@ export default function Talk() {
   const [toast, setToast] = useState('');
   const [typing, setTyping] = useState(false);
   const ch = useRef(null);
+  const call = useCall(ch, 'patient');
+  const callRef = useRef(call); callRef.current = call;
+  const [callDismissed, setCallDismissed] = useState(false);
   const typingTimer = useRef(null);
   const lastTypingSent = useRef(0);
 
@@ -85,8 +91,16 @@ export default function Talk() {
   const open = officeOpen(loadSettings());
 
   const patch = (fn) => {
-    setThreads((list) => { const next = list.map((x) => (x.id === id ? fn(x) : x)); saveThreads(next); return next; });
+    setThreads((list) => { const next = list.map((x) => (x.id === id ? fn(x) : x)); saveThreads(next); const c = next.find((x) => x.id === id); if (c) pushThread(c); return next; });
   };
+  // Live thread from Firestore: approval and clinic messages arrive here
+  // even if the realtime channel missed them.
+  useEffect(() => {
+    if (!id || !key) return undefined;
+    return subscribeThread(id, key, (remote) => {
+      setThreads((list) => { const next = mergeThreads(list, [remote]); saveThreads(next); return next; });
+    });
+  }, [id, key]);
   const send = (type, data) => { if (!ch.current) throw new Error('no channel'); ch.current.send(type, data); };
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
@@ -118,6 +132,9 @@ export default function Talk() {
         typingTimer.current = setTimeout(() => setTyping(false), 3500);
       } else if (m.type === 'connect-reaction' && d.messageId) {
         patch((x) => addReaction(x, d.messageId, d.emoji, 'clinic'));
+      } else if (['ring', 'offer', 'ice', 'hangup'].includes(m.type)) {
+        if (m.type === 'ring') setCallDismissed(false);
+        callRef.current.onSignal(m);
       }
     }, {});
     return () => ch.current?.close();
@@ -255,6 +272,11 @@ export default function Talk() {
       <p className="px-1 text-center text-[12.5px] leading-relaxed text-ink-faint">
         {lang === 'en' ? PRIVACY_LINE_EN : PRIVACY_LINE_AR}
       </p>
+      {!callDismissed && call.state !== 'idle' && (
+        <CallOverlay call={call} lang={lang}
+          otherName={lang === 'en' ? 'The clinic' : 'العيادة'} otherInitials="عي"
+          onClose={() => setCallDismissed(true)} />
+      )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
   );
