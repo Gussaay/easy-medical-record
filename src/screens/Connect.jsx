@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { openVisitChannel } from '../lib/channel.js';
+import { useCall } from '../lib/useCall.js';
+import { CallOverlay } from '../components/CallStage.jsx';
+import { pushThread, pushThreads, subscribeClinicThreads, mergeThreads } from '../lib/connectSync.js';
 import { useStore } from '../data/store.jsx';
 import {
   makeThread, approveThread, blockThread, canMessage, addMessage, inviteUrl,
@@ -331,7 +334,7 @@ function ThreadRow({ thread, active, onOpen }) {
 }
 
 export default function Connect() {
-  const { user } = useStore();
+  const { user, prod } = useStore();
   const staffName = user?.name || 'العيادة';
   const staffRole = ROLE_AR[user?.roles?.[0]] || user?.roles?.[0] || '';
   const [threads, setThreads] = useState(loadThreads);
@@ -344,6 +347,10 @@ export default function Connect() {
   const [ready, setReady] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const channels = useRef(new Map());
+  const callCh = useRef(null);
+  const call = useCall(callCh, 'clinician');
+  const callRef = useRef(call); callRef.current = call;
+  const [callOpen, setCallOpen] = useState(false);
   const typingTimer = useRef(null);
   const toastTimer = useRef(null);
 
@@ -358,8 +365,18 @@ export default function Connect() {
   const patch = (id, fn) => setThreads((list) => {
     const next = list.map((t) => (t.id === id ? fn(t) : t));
     saveThreads(next);
+    const changed = next.find((t) => t.id === id);
+    if (changed) pushThread(changed, prod?.facilityId || '');
     return next;
   });
+  // Firestore truth: live clinic threads merge in; local threads upload once.
+  useEffect(() => {
+    pushThreads(loadThreads(), prod?.facilityId || '');
+    return subscribeClinicThreads(prod?.facilityId || '', (remote) => {
+      setThreads((list) => { const next = mergeThreads(list, remote); saveThreads(next); return next; });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prod?.facilityId]);
   const sendOn = (id, type, data) => {
     const ch = channels.current.get(id);
     if (!ch) throw new Error('no channel');
@@ -389,6 +406,8 @@ export default function Connect() {
           typingTimer.current = setTimeout(() => setTypingId(null), 3500);
         } else if (m.type === 'connect-reaction' && d.messageId) {
           patch(t.id, (x) => addReaction(x, d.messageId, d.emoji, 'guardian'));
+        } else if (['ready', 'answer', 'ice', 'declined', 'hangup'].includes(m.type)) {
+          callRef.current.onSignal(m);
         }
       }, {});
       channels.current.set(t.id, ch);
@@ -404,7 +423,7 @@ export default function Connect() {
   const create = () => {
     const t = makeThread({ patientName: name.trim() });
     const next = [t, ...threads];
-    setThreads(next); saveThreads(next); setActiveId(t.id); setName('');
+    setThreads(next); saveThreads(next); pushThread(t, prod?.facilityId || ''); setActiveId(t.id); setName('');
     showToast('اتعمل رابط دعوة جديد');
   };
 
@@ -433,10 +452,12 @@ export default function Connect() {
     try { sendOn(active.id, type, {}); } catch { /* guardian sees it on next open */ }
     showToast(toastMsg);
   };
-  const call = (kind) => {
+  const startCall = (kind) => {
     if (!active) return;
     patch(active.id, (x) => auditEvent(x, 'call', staffName, kind));
-    try { sendOn(active.id, 'connect-call', { kind, staffName }); } catch { /* best-effort */ }
+    callCh.current = { send: (type, data) => sendOn(active.id, type, data) };
+    setCallOpen(true);
+    call.ring(kind === 'video' ? 'video' : 'voice');
   };
   const ackRead = (ids) => {
     if (!active) return;
@@ -544,8 +565,8 @@ export default function Connect() {
               </div>
               <StatusChip status={active.status} />
               {active.status === 'approved' && (<>
-                <Link className="btn-ghost h-11 px-3 grid place-items-center border border-rule" to="/telemedicine" onClick={() => call('audio')} aria-label="مكالمة صوت">📞 صوت</Link>
-                <Link className="btn-ghost h-11 px-3 grid place-items-center border border-rule" to="/telemedicine" onClick={() => call('video')} aria-label="مكالمة فيديو">🎥 فيديو</Link>
+                <button type="button" className="btn-ghost h-11 px-3 border border-rule" onClick={() => startCall('audio')} aria-label="مكالمة صوت حقيقية">📞 صوت</button>
+                <button type="button" className="btn-pen h-11 px-3" onClick={() => startCall('video')} aria-label="مكالمة فيديو حقيقية">🎥 فيديو</button>
               </>)}
               {active.status !== 'blocked' && (
                 <button type="button" className="h-11 px-2 text-sm text-triage-emergency"
@@ -610,6 +631,11 @@ export default function Connect() {
           {qr && <img src={qr} alt="QR دعوة التواصل" style={{ width: 220, height: 220 }} />}
           <p dir="ltr">{invite}</p>
         </div>
+      )}
+      {callOpen && active && (
+        <CallOverlay call={call} otherName={active.guardianName || active.patientName || 'ولي الأمر'}
+          otherInitials={initials(active.guardianName || active.patientName)}
+          onClose={() => setCallOpen(false)} />
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>

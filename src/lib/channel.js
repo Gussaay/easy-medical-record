@@ -10,29 +10,28 @@
 // browser, and the caller is told through onFallback. Set localStorage
 // 'emr-tm-transport' to 'local' to force the demo line.
 
-import { openInternetChannel } from './firestoreChannel.js';
+import { openMqttChannel } from './mqttChannel.js';
 
 export function openVisitChannel(name, onMessage, { onFallback } = {}) {
+  // Real cross-device line first (MQTT signalling, mqttChannel.js — Firebase
+  // Auth is not enabled on the project, so Firestore cannot connect), plus
+  // the same-browser BroadcastChannel in parallel; duplicates are dropped.
+  const seen = new Set();
+  const deliver = (m) => {
+    const k = `${m.from}:${m.n}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    onMessage(m);
+  };
+  let mqtt = null;
   try {
-    if (localStorage.getItem('emr-tm-transport') === 'local') return openChannel(name, onMessage);
-  } catch { /* not in a browser */ }
-  const startedAt = Date.now();
-  let delivered = 0;
-  let local = null;
-  const internet = openInternetChannel(name, (m) => { delivered += 1; onMessage(m); }, {
-    onError: () => {
-      // Fall back only while the line is still young and silent: a failure
-      // at connect time means Firestore is not set up for this project.
-      if (local || delivered > 0 || Date.now() - startedAt > 8000) return;
-      internet.close();
-      local = openChannel(name, onMessage);
-      onFallback?.();
-    },
-  });
+    mqtt = openMqttChannel(name, deliver, { onError: () => onFallback?.() });
+  } catch { onFallback?.(); }
+  const localCh = openChannel(name, deliver);
   return {
-    get id() { return (local || internet).id; },
-    send(type, data) { (local || internet).send(type, data); },
-    close() { internet.close(); local?.close(); },
+    get id() { return mqtt?.id || localCh.id; },
+    send(type, data) { mqtt?.send(type, data); localCh.send(type, data); },
+    close() { mqtt?.close(); localCh.close(); },
   };
 }
 
